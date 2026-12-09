@@ -146,13 +146,13 @@ function sfApply(){render();var w=$("warn");if(w)w.textContent=""}
 /* ВКЛАДКА «Расписание»: форма добавления занятий, подбор времени и проверка конфликтов, таблица групп, перетаскивание, печать,
    экспорт/связь с файлом расписания (Excel). */
 function maxDay(s,tc){var m=parseInt(REF&&REF.mx&&REF.mx[s],10),b=m>0?m:MAXD;return(tc&&teacherOneDay(tc))?Math.max(b,S.pairs):b}
-/* у группы всего в день — не больше S.pairs (8) пар; одного предмета в день — не больше maxDay (по умолчанию 2) */
+/* У группы в день — не больше dayPairLimit(d) пар; у одного предмета — не больше maxDay (по умолчанию 2). */
 function subjDayN(g,s,d,list){var n=0;(list||S.entries).forEach(function(e){if(e.g===g&&e.s===s&&e.day===d)n+=slots(e).length});return n}
 function dayLimitErr(tmp,gl,days){var err="";
   gl.forEach(function(g){days.forEach(function(d){if(err)return;
-    var n=0,per={},cap={};
+    var n=0,per={},cap={},limit=dayPairLimit(d);
     tmp.forEach(function(e){if(e.g===g&&e.day===d){var k=slots(e).length;n+=k;per[e.s]=(per[e.s]||0)+k;cap[e.s]=Math.max(cap[e.s]||0,maxDay(e.s,e.tc))}});
-    if(n>S.pairs){err="У группы "+g+" в "+DN[d]+" будет больше "+S.pairs+" пар.";return}
+    if(n>limit){err="У группы "+g+" в "+DN[d]+" будет больше "+limit+" пар.";return}
     for(var s in per)if(per[s]>cap[s]){err="У группы "+g+" в "+DN[d]+" будет больше "+cap[s]+" пар предмета «"+s+"».";return}
   })});
   return err}
@@ -371,14 +371,14 @@ function pickTime(gs,s,tc,p,tot,used,lo,hi,soft){
   var bnd=RELAX>=3?null:ordBounds(gs,s),np=p.map(function(q){return{t:q.t,n:q.n,r:q.r}}),cap=maxDay(s,tc);
   for(var d=0;d<S.days;d++){
     if((RELAX<3&&(nd.indexOf(d)>=0||gs.some(function(g){return gOff(g,d)})))||d<lo||d>hi)continue;
-    var occ=gs.map(function(g){return dayOcc(g,d)});
-    if(occ.some(function(o){return Object.keys(o).length+tot>S.pairs}))continue;
+    var maxPairs=dayPairLimit(d),occ=gs.map(function(g){return dayOcc(g,d)});
+    if(occ.some(function(o){return Object.keys(o).length+tot>maxPairs}))continue;
     if(RELAX<1&&gs.some(function(g){return subjDayN(g,s,d)+tot>cap}))continue;
-    var load=Math.max.apply(null,occ.map(function(o){return Object.keys(o).length}))+(d===5?100:0);
+    var load=Math.max.apply(null,occ.map(function(o){return Object.keys(o).length}));
     var pool=pools[d];
     var same=gs.some(function(g0){return pool.some(function(e0){return e0.g===g0&&e0.s===s})});
     var exD=0;if(RELAX>=1)gs.forEach(function(g){exD=Math.max(exD,subjDayN(g,s,d)+tot-cap)});
-    for(var st=1;st+tot-1<=S.pairs;st++){
+    for(var st=1;st+tot-1<=maxPairs;st++){
       var gap=0;
       occ.forEach(function(o){var n=Object.keys(o).length;gap+=n?((o[st-1]||o[st+tot])?0:1):(st>3?1:0)});
       if(!ordOk(gs,s,d,st,p,bnd))continue;
@@ -1314,10 +1314,13 @@ function rpUnitKey(e){return e.tc+"\u0001"+e.s+"\u0001"+e.day+"\u0001"+e.start+"
 function rpUnits(){var m={},ord=[];S.entries.forEach(function(e){var k=rpUnitKey(e);if(!m[k]){m[k]=[];ord.push(k)}m[k].push(e)});return ord.map(function(k){return m[k]})}
 function rpNd(tc){var t=REF.t.filter(function(x){return x.n===tc})[0];return(t&&t.nd)||[]}
 function rpWhy(U,TCM){
-  var e0=U[0],w=[];
+  var e0=U[0],w=[],seen={};
   if(rpNd(e0.tc).indexOf(e0.day)>=0)w.push("выходной преподавателя");
   if(U.some(function(e){return gOff(e.g,e.day)}))w.push("выходной группы");
   if(slots(e0).some(function(x){return TCM[e0.tc+"|"+e0.day+"|"+x.p]>1}))w.push("наложение у преподавателя");
+  U.forEach(function(e){var k=e.g+"|"+e.day;if(seen[k])return;seen[k]=1;
+    if(Object.keys(dayOcc(e.g,e.day)).length>dayPairLimit(e.day))w.push("лимит пар в день")
+  });
   if(U.some(function(e){return subjDayN(e.g,e.s,e.day)>maxDay(e.s,e.tc)}))w.push("лимит пар в день");
   return w;
 }
@@ -1327,10 +1330,11 @@ function rpUndo(mark){while(_RJ.length>mark){var j=_RJ.pop();j.U.forEach(functio
 /* можно ли поставить пару U в (день d, начало st) без нарушений; S.entries не должен содержать саму U */
 function rpCan(U,d,st,tot){
   var e0=U[0];
-  if(rpNd(e0.tc).indexOf(d)>=0||st+tot-1>S.pairs)return false;
+  if(rpNd(e0.tc).indexOf(d)>=0||st+tot-1>dayPairLimit(d))return false;
   var old=RELAX;RELAX=0;
   try{
     for(var i=0;i<U.length;i++){var e=U[i];
+      if(Object.keys(dayOcc(e.g,d)).length+tot>dayPairLimit(d))return false;
       if(subjDayN(e.g,e.s,d)+tot>maxDay(e.s,e.tc))return false;
       if(!ordOk([e.g],e.s,d,st,e.parts))return false;
       if(conflict({g:e.g,s:e.s,tc:e.tc,day:d,start:st,parts:e.parts}))return false}
@@ -1338,7 +1342,7 @@ function rpCan(U,d,st,tot){
   return true;
 }
 function rpScore(U,d,st,tot){
-  var sc=d===5?300:0,e0=U[0];
+  var sc=0,e0=U[0];
   U.forEach(function(e){
     var o=dayOcc(e.g,d),n=Object.keys(o).length;
     sc+=n*100+((n&&!(o[st-1]||o[st+tot]))?1:0)+(!n&&st>3?1:0);
@@ -1362,6 +1366,11 @@ function rpBlockers(U,d,st,tot,units){
   /* лимит предмета в день: если после переноса U превысит его — мешают другие пары этого предмета у этой группы в этот день */
   U.forEach(function(g0){
     var cur=0,same=[];
+    S.entries.forEach(function(e){if(U.indexOf(e)<0&&e.g===g0.g&&e.day===d){cur+=slots(e).length;same.push(e)}});
+    if(cur+tot>dayPairLimit(d))same.forEach(add);
+  });
+  U.forEach(function(g0){
+    var cur=0,same=[];
     S.entries.forEach(function(e){if(U.indexOf(e)<0&&e.g===g0.g&&e.s===g0.s&&e.day===d){cur+=slots(e).length;same.push(e)}});
     if(cur+tot>maxDay(g0.s,g0.tc))same.forEach(add);
   });
@@ -1372,7 +1381,7 @@ function rpMove(U,depth,chain){
   if(Date.now()>_RT0)return false;
   var all=S.entries,tot=slots(U[0]).length,d0=U[0].day,s0=U[0].start,pos=[];
   S.entries=all.filter(function(e){return U.indexOf(e)<0});
-  for(var d=0;d<S.days;d++)for(var st=1;st+tot-1<=S.pairs;st++){
+  for(var d=0;d<S.days;d++)for(var st=1;st+tot-1<=dayPairLimit(d);st++){
     if(d===d0&&st===s0)continue;
     if(rpCan(U,d,st,tot))pos.push({d:d,st:st,sc:rpScore(U,d,st,tot)});
   }
@@ -1387,7 +1396,7 @@ function rpMove(U,depth,chain){
   var inCh=function(b){return ch.some(function(c){return c===b||c.some(function(e){return b.indexOf(e)>=0})})};
   for(var d=0;d<S.days;d++){
     if(rpNd(U[0].tc).indexOf(d)>=0||U.some(function(e){return gOff(e.g,d)}))continue;
-    for(var st=1;st+tot-1<=S.pairs;st++){
+    for(var st=1;st+tot-1<=dayPairLimit(d);st++){
       if(d===d0&&st===s0)continue;
       var bl=rpBlockers(U,d,st,tot,units);
       if(!bl.length||bl.length>3||bl.some(inCh))continue;
@@ -1458,7 +1467,7 @@ function repairForced(forced,ms){
     if(w.length){
       var nd=rpNd(f.t),busy=0,pre=f.t+"|";
       var load=0;Object.keys(TCM).forEach(function(k){if(k.indexOf(pre)===0){busy++;load+=TCM[k]}});
-      var tot=(S.days-nd.filter(function(x){return x<S.days}).length)*S.pairs;
+      var tot=0;for(var wd=0;wd<S.days;wd++)if(nd.indexOf(wd)<0)tot+=dayPairLimit(wd);
       left.push({t:f.t,s:f.s,g:f.g,lv:f.lv,why:w.join(", ")+" (у преподавателя занято клеток: "+busy+" из "+tot+(load>tot?"; пар в неделю "+load+" — больше, чем клеток, без наложения не уместить":(busy>=tot?"; свободных клеток нет, без наложения не уместить":""))+")"+(busy>=tot?" — нагрузка не помещается в неделю, перестановкой не исправить: сократите нагрузку, объедините группы в общую пару или передайте часть другому преподавателю":"")});
     }
   });

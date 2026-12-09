@@ -630,6 +630,12 @@ async function repoExtracts(R){
 }
 async function importExtractsRun(){
   if(!window.XLSX){askAlert("Библиотека Excel не загрузилась.");return}
+  var repo=githubPagesRepo(),items=[],bad=[],sigs=[],dn="",d=null,hs=null;
+  if(repo){
+    var remote=await repoExtracts(repo);
+    dn=remote.dn;items=remote.items;bad=remote.notTpl;sigs=remote.sigs;
+    items.forEach(function(it){if(!it.N)it.N=$("ed2").value});
+  }else{
   var d=null,hs=null;
   /* читаем список файлов; если папка недоступна (например, сохранённая ссылка устарела) — пробуем следующий вариант */
   async function tryDir(h){if(!h)return false;try{var l=[];for await(var en of h.values()){if(en.kind==="file"&&/\.xlsx$/i.test(en.name)&&en.name.charAt(0)!=="~")l.push(en)}d=h;hs=l;return true}catch(e){return false}}
@@ -658,6 +664,7 @@ async function importExtractsRun(){
     }catch(e){bad.push(hs[i].name)}
   }
   if(!items.length){askAlert("В папке «"+dn+"» нет файлов по шаблону выписки (нужны столбцы «ПЛАТОН» и «Семестр»)."+(bad.length?"\nПропущены: "+bad.join(", "):""));return}
+  }
   var lines=[];
   items.forEach(function(it){var P=loadPlan(it.rows,it.N);if(P){P.keepAll=true;lines.push(planBrief(P,it.name))}else lines.push("• "+it.name+" — пропущен (нет данных или кафедра не найдена)")});
   if(!(await askConfirm("Папка «"+dn+"»: файлов по шаблону — "+items.length+(bad.length?" (не по шаблону, пропущены: "+bad.join(", ")+")":"")+".\n\n"+lines.join("\n")+"\n\nДанные только добавляются, ничего не удаляется. Применить?")))return;

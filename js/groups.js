@@ -38,8 +38,18 @@ function removeGroup(g){
   if(S.deletedGroups.indexOf(g)<0)S.deletedGroups.push(g);
   GR=GR.filter(function(x){return x!==g});
   REF.t.forEach(function(t){tClean(t,function(x){return x!==g})});
+  if(REF.gnd)delete REF.gnd[g];
   S.entries=S.entries.filter(function(e){return e.g!==g});
   gsave();rsave();save();
+}
+/* ВЫХОДНЫЕ ДНИ ГРУПП: REF.gnd = {группа: [номера дней недели, в которые у группы нет занятий]}; задаются на вкладке «Добавить новое» (как «Дни» у преподавателя).
+   Расстановка, перенос пар, проверка и автопересчёт не ставят занятия группы в её выходной день. */
+function gOff(g,d){var a=REF&&REF.gnd&&REF.gnd[g];return!!a&&a.indexOf(d)>=0}
+function gOffList(g){return((REF&&REF.gnd&&REF.gnd[g])||[]).filter(function(d,i,a){return d>=0&&d<S.days&&a.indexOf(d)===i})}
+function gOffSet(g,list){
+  list=(list||[]).filter(function(d,i,a){return d>=0&&d<S.days&&a.indexOf(d)===i}).sort(function(x,y){return x-y});
+  if(!REF.gnd)REF.gnd={};
+  if(list.length)REF.gnd[g]=list;else delete REF.gnd[g];
 }
 var RNEW=false,RPREV="",RLAST="";
 /* «＋ Новая кафедра…» в списке кафедр: как «＋ Новый преподаватель…» и «＋ Новый предмет…» */

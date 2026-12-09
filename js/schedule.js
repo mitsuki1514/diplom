@@ -318,6 +318,7 @@ function slots(e){var o=[],p=e.start;e.parts.forEach(function(x){for(var k=0;k<x
 /* уровень ослабления ограничений при принудительной расстановке: 0 — обычный; 1 — без лимита «пар в день»; 2 — + допускается наложение у преподавателя (аудитории по-прежнему не накладываются); 3 — + игнорируются выходные дни преподавателя */
 var RELAX=0;
 function conflict(ne,pool){
+  if(RELAX<3&&gOff(ne.g,ne.day))return ne.g+": "+DN[ne.day]+" — выходной день группы.";
   var ns=slots(ne),arr=pool||S.entries,nd=ne.day,nrk=[],i,j,k;
   for(j=0;j<ns.length;j++)nrk.push(rkey(ns[j].r));
   for(i=0;i<arr.length;i++){
@@ -369,7 +370,7 @@ function pickTime(gs,s,tc,p,tot,used,lo,hi,soft){
   S.entries.forEach(function(e){if(pools[e.day])pools[e.day].push(e)});
   var bnd=RELAX>=3?null:ordBounds(gs,s),np=p.map(function(q){return{t:q.t,n:q.n,r:q.r}}),cap=maxDay(s,tc);
   for(var d=0;d<S.days;d++){
-    if((RELAX<3&&nd.indexOf(d)>=0)||d<lo||d>hi)continue;
+    if((RELAX<3&&(nd.indexOf(d)>=0||gs.some(function(g){return gOff(g,d)})))||d<lo||d>hi)continue;
     var occ=gs.map(function(g){return dayOcc(g,d)});
     if(occ.some(function(o){return Object.keys(o).length+tot>S.pairs}))continue;
     if(RELAX<1&&gs.some(function(g){return subjDayN(g,s,d)+tot>cap}))continue;
@@ -398,7 +399,7 @@ function pickTime(gs,s,tc,p,tot,used,lo,hi,soft){
       if(RELAX>=2&&!join)pool.forEach(function(e0){if(e0.tc!==tc||gs.indexOf(e0.g)>=0)return;if(slots(e0).some(function(x){return x.p>=st&&x.p<=st+tot-1}))ovl++});
       var ex=exD;
       var lecB=p.length&&p[0].t==="Лек"?d*60+st:0;
-      var sc=load*100+gap+lecB+(same?150:0)+near+(d>soft?200:0)-(join?(RELAX>=1?20000:2000):0)+ovl*5000+(ex>0?ex*400:0)+(RELAX>=3&&nd.indexOf(d)>=0?20000:0);
+      var sc=load*100+gap+lecB+(same?150:0)+near+(d>soft?200:0)-(join?(RELAX>=1?20000:2000):0)+ovl*5000+(ex>0?ex*400:0)+(RELAX>=3&&(nd.indexOf(d)>=0||gs.some(function(g){return gOff(g,d)}))?20000:0);
       if(sc<best){best=sc;cand=[]}
       if(sc===best)cand.push({d:d,st:st});
     }
@@ -1315,6 +1316,7 @@ function rpNd(tc){var t=REF.t.filter(function(x){return x.n===tc})[0];return(t&&
 function rpWhy(U,TCM){
   var e0=U[0],w=[];
   if(rpNd(e0.tc).indexOf(e0.day)>=0)w.push("выходной преподавателя");
+  if(U.some(function(e){return gOff(e.g,e.day)}))w.push("выходной группы");
   if(slots(e0).some(function(x){return TCM[e0.tc+"|"+e0.day+"|"+x.p]>1}))w.push("наложение у преподавателя");
   if(U.some(function(e){return subjDayN(e.g,e.s,e.day)>maxDay(e.s,e.tc)}))w.push("лимит пар в день");
   return w;
@@ -1384,7 +1386,7 @@ function rpMove(U,depth,chain){
   var units=rpUnits(),ch=chain.concat([U]),cand=[];
   var inCh=function(b){return ch.some(function(c){return c===b||c.some(function(e){return b.indexOf(e)>=0})})};
   for(var d=0;d<S.days;d++){
-    if(rpNd(U[0].tc).indexOf(d)>=0)continue;
+    if(rpNd(U[0].tc).indexOf(d)>=0||U.some(function(e){return gOff(e.g,d)}))continue;
     for(var st=1;st+tot-1<=S.pairs;st++){
       if(d===d0&&st===s0)continue;
       var bl=rpBlockers(U,d,st,tot,units);

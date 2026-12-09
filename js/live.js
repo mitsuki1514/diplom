@@ -27,7 +27,7 @@ function liveSync(){
       if(!t)return;/* преподавателя нет в справочнике — пары не трогаем */
       var it=want[k];
       if(!it){ge.forEach(function(e){drop[S.entries.indexOf(e)]=1});removed+=ge.length;return}
-      var bad=ge.some(function(e){return(t.nd&&t.nd.indexOf(e.day)>=0)||gOff(e.g,e.day)||!(e.day>=0&&e.day<S.days)||slots(e).some(function(x){return x.p<1||x.p>S.pairs})});
+      var bad=ge.some(function(e){return(t.nd&&t.nd.indexOf(e.day)>=0)||!(e.day>=0&&e.day<S.days)||slots(e).some(function(x){return x.p<1||x.p>S.pairs})});
       var want0={};it.p.forEach(function(q){want0[q.t]=(want0[q.t]||0)+q.n});
       if(bad||cntKey(partsCnt(ge))!==cntKey(want0)){
         saved.push({tc:f.tc,s:f.s,g:f.g,list:ge});ge.forEach(function(e){drop[S.entries.indexOf(e)]=1});need[t.n]=1;changed++;return}

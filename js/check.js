@@ -27,8 +27,6 @@ function checkSchedule(){
     /* 2. выходной день преподавателя */
     var t=REF.t.filter(function(y){return y.n===e.tc})[0];
     if(t&&t.nd&&t.nd.indexOf(e.day)>=0)add("Выходной преподавателя",e.tc+": "+dn(e.day)+" — выходной (группа "+e.g+", «"+e.s+"»)");
-    /* 2а. выходной день группы */
-    if(gOff(e.g,e.day))add("Выходной группы","Группа "+e.g+": "+dn(e.day)+" — выходной день группы («"+e.s+"», "+e.tc+")");
   });
   /* 3. группа: два занятия в одну пару */
   Object.keys(occG).forEach(function(k){var a=occG[k];if(a.length<2)return;var p=k.split("|");

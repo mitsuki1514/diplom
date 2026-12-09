@@ -107,11 +107,11 @@ function unmatchedDialog(list){
     var ov=document.createElement("div");ov.className="modal-ov";
     var bx=document.createElement("div");bx.className="modal-bx unm";
     bx.innerHTML='<div class="msg"></div><div class="unl"></div><div class="mu unr"></div><div class="btns"><button class="g" type="button" data-x="a">Отметить все</button><button class="g" type="button" data-x="0">Закрыть</button><button type="button" data-x="1">Добавить отмеченные</button></div>';
-    bx.querySelector(".msg").textContent="Не попало в импорт: "+items.length+". Здесь то, что не похоже на «Фамилия И.О.» (столбцы ПЛАТОН / РЕАЛ) или не распознано как группа. Поправь текст при необходимости, отметь нужное и добавь в список преподавателей или групп. Остальное будет пропущено.";
+    bx.querySelector(".msg").textContent="Не попало в импорт: "+items.length+". Здесь значения из столбца «РЕАЛ», которые не распознаны как имя преподавателя, и названия групп, которые не распознаны. Проверь текст, отметь нужное и добавь в список преподавателей или групп. Остальное будет пропущено.";
     var box=bx.querySelector(".unl"),rowsEl=[];
     function draw(){
       box.textContent="";rowsEl=[];
-      [["t","Преподаватели (столбцы ПЛАТОН / РЕАЛ) → список преподавателей"],["g","Группы (столбцы «Группа» / ГРУППЫ) → список групп"]].forEach(function(sec){
+      [["t","Преподаватели (столбец «РЕАЛ») → список преподавателей"],["g","Группы (столбцы «Группа» / ГРУППЫ) → список групп"]].forEach(function(sec){
         var ls=items.filter(function(x){return x.kind===sec[0]});if(!ls.length)return;
         var h=document.createElement("div");h.className="uh";h.textContent=sec[1];box.appendChild(h);
         ls.forEach(function(it){
@@ -221,7 +221,7 @@ function loadPlan(rows,N){
     var L="А-ЯЁӘІҢҒҮҰҚӨҺA-Z",l="а-яёәіңғүұқөһa-z",m=new RegExp("(["+L+"]["+l+"\\-]+)\\s+(["+L+"]["+l+"\\-]+)(?:\\s+(["+L+"]["+l+"\\-]+))?").exec(String(s||""));
     return m?m[1]+" "+m[2]+(m[3]?" "+m[3]:""):"";
   }
-  /* ФИО из «РЕАЛ» разбирается по фамилии и инициалам; если формат другой, исходный текст всё равно импортируется как имя записи. */
+  /* Из «РЕАЛ» автоматически принимаются распознанные ФИО; произвольный текст попадёт в «Не попало в импорт». */
   function tnames(str){
     var al0=unAlias("t",str);if(al0)return[al0];
     var raw=String(str==null?"":str).replace(/\s+/g," ").trim(),s=raw.replace(/\([^)]*\)/g," ").replace(/\s+/g," ").trim();
@@ -229,10 +229,15 @@ function loadPlan(rows,N){
     var L="А-ЯЁӘІҢҒҮҰҚӨҺA-Z",l="а-яёәіңғүұқөһa-z",re=new RegExp("(["+L+"]["+l+"\\-]+)\\s+(["+L+"])\\.?\\s*(["+L+"])?\\.?(?!["+l+"])","g"),out=[],m;
     while((m=re.exec(s))){var nm=m[1]+" "+m[2]+"."+(m[3]?m[3]+".":"");if(out.indexOf(nm)<0)out.push(nm)}
     if(out.length)return out;
-    /* одна фамилия без инициалов — только если такой преподаватель уже есть в справочнике */
+    /* Полное ФИО из двух или трёх слов тоже распознаётся автоматически. */
+    var fullRe=/^([А-ЯЁӘІҢҒҮҰҚӨҺA-Z][а-яёәіңғүұқөһa-z-]+)\s+([А-ЯЁӘІҢҒҮҰҚӨҺA-Z][а-яёәіңғүұқөһa-z-]+)(?:\s+([А-ЯЁӘІҢҒҮҰҚӨҺA-Z][а-яёәіңғүұқөһa-z-]+))?$/i;
+    var parts=s.split(/[;,\/\n]+/).map(function(x){return x.replace(/\s+/g," ").trim()}).filter(Boolean),full=[];
+    parts.forEach(function(x){var q=fullRe.exec(x);if(q)full.push(q[1]+" "+q[2]+(q[3]?" "+q[3]:""))});
+    if(parts.length&&full.length===parts.length)return full.filter(function(x,i,z){return z.indexOf(x)===i});
+    /* Одна фамилия без инициалов — только если такой преподаватель уже есть в справочнике. */
     var sur={};REF.t.forEach(function(t){sur[String(t.n).split(/[\s.]/)[0].toLowerCase()]=1});
     var known=s.split(/[;\/,]/).map(function(x){return x.replace(/\s+/g," ").trim()}).filter(function(x){return new RegExp("^["+L+"]["+l+"\\-]+$").test(x)&&sur[x.toLowerCase()]});
-    return known.length?known:[raw];/* любое непустое значение РЕАЛ сохраняется, даже если это не ФИО */
+    return known;
   }
   function findT(nm){
     var k=nkey(nm),ex=REF.t.filter(function(t){return nkey(t.n)===k});if(ex.length)return ex[0];
@@ -294,11 +299,9 @@ function loadPlan(rows,N){
       var sg=subjGr[v.nm]||(subjGr[v.nm]={});v.g.forEach(function(g){sg[g]=1});
       if(!names.length){var fg=freeGr[v.nm]||(freeGr[v.nm]={});v.g.forEach(function(g){fg[g]=1})}
     });
-    /* В список преподавателей добавляется только имя из «РЕАЛ». */
-    if(vr.some(function(v){return v.nm})){
-      var rTx=String(r[cR]==null?"":r[cR]).replace(/\s+/g," ").trim();
-      if(rTx&&!names.length)addUn("t","РЕАЛ",rTx,"не удалось разобрать значение столбца «РЕАЛ»",vr,good,r);
-    }
+    /* Нераспознанные непустые значения «РЕАЛ» доступны для ручного решения, даже если у строки нет предмета. */
+    var rTx=String(r[cR]==null?"":r[cR]).replace(/\s+/g," ").trim();
+    if(rTx&&!names.length)addUn("t","РЕАЛ",rTx,"не распознано как имя преподавателя",vr,good,r);
     /* группа не распознана: пропуск строки */
     if(!good.length){var gTx=String(r[cG]==null?"":r[cG]).replace(/\s+/g," ").trim();if(gTx&&vr.some(function(v){return v.nm}))addUn("g","Группа",gTx.replace(/^группа[\s_]*/i,"").replace(/_+/g," ").trim()||gTx,"не распознано как группа",vr,good,r)}
     names.forEach(function(n0){
@@ -692,7 +695,7 @@ var _vbusy=false;
 async function importExtracts(){if(_vbusy)return;_vbusy=true;try{await importExtractsRun()}finally{_vbusy=false}}
 $("vyb").onclick=importExtracts;
 /* ===== автозагрузка выписок: при подключении папки (и при каждом открытии страницы) читаем подпапку «выписки», если файлы изменились ===== */
-var VSIG_KEY="vypsig6";
+var VSIG_KEY="vypsig7";
 /* импорт выписок только загружает данные; пары расставляются кнопкой «Добавить в расписание» */
 /* расставляет расписание по нагрузке только что загруженных преподавателей (уже стоящие пары не трогаются) */
 async function vypDirSilent(){
@@ -750,7 +753,7 @@ async function autoImportExtracts(){
     }
     if(!items.length){vstat("Выписки: в папке «"+dn+"» нет файлов по шаблону выписки");return}
     if(notTpl.length){vstat("Выписки: данные не обновлены — не все Excel-файлы соответствуют шаблону выписки. Пропущены: "+notTpl.join(", "));return}
-    var sig="v9|"+source+"|h"+vypHalfNum()+"|"+sigs.join("|"),prev="";
+    var sig="v10|"+source+"|h"+vypHalfNum()+"|"+sigs.join("|"),prev="";
     try{prev=localStorage.getItem(VSIG_KEY)||""}catch(x){}
     if(prev===sig){var kp={};items.forEach(function(it){var P=loadPlan(it.rows,it.N);if(P)P.subjects.forEach(function(x){kp[x]=1})});vypPrune(kp);vstat("Выписки: папка «"+dn+"», изменений нет (файлов: "+items.length+")");return}
     var ready=[],noDeptN=[];

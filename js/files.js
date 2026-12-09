@@ -587,6 +587,45 @@ async function vypSub(d){
   }}catch(e){}
   return{h:hit,any:any,n:n};
 }
+/* Выписки в репозитории доступны GitHub Pages через публичный Contents API. */
+function githubPagesRepo(){
+  try{
+    var m=/^([^.]+)\.github\.io$/i.exec(String(location.hostname||"")),p=String(location.pathname||"").split("/").filter(Boolean);
+    if(!m||!p.length)return null;
+    return{owner:m[1],repo:decodeURIComponent(p[0]),branch:"main"};
+  }catch(e){return null}
+}
+async function githubContents(R,path){
+  var url="https://api.github.com/repos/"+encodeURIComponent(R.owner)+"/"+encodeURIComponent(R.repo)+"/contents/"+path.split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(R.branch);
+  var r=await fetch(url,{headers:{Accept:"application/vnd.github+json"},cache:"no-store"});
+  if(!r.ok){var msg="";try{msg=(await r.text()).slice(0,180)}catch(e){}throw new Error("GitHub API "+r.status+(msg?": "+msg:""))}
+  var a=await r.json();if(!Array.isArray(a))throw new Error("GitHub API вернул не список файлов");return a;
+}
+async function repoExtracts(R){
+  var root=await githubContents(R,VYP_DIR),n=vypHalfNum(),hit=null,any=false;
+  root.forEach(function(e){
+    if(e.type!=="dir")return;
+    var m=String(e.name).match(/^\s*(II|I|\d)\D{0,4}полугод/i);if(!m)return;
+    var v=m[1].toUpperCase();v=v==="I"?"1":v==="II"?"2":v;any=true;if(v===n&&!hit)hit=e;
+  });
+  if(!hit)throw new Error("В репозитории нет папки «"+n+" Полугодие» для выбранного полугодия"+(any?"":" в папке «"+VYP_DIR+"»"));
+  var dn=VYP_DIR+"/"+hit.name,entries=await githubContents(R,dn);
+  var hs=entries.filter(function(e){return e.type==="file"&&/\.xlsx$/i.test(e.name)&&e.name.charAt(0)!=="~"});
+  hs.sort(function(a,b){return COL_RU.compare(a.name,b.name)});
+  var items=[],sigs=[],notTpl=[];
+  for(var i=0;i<hs.length;i++){
+    var e=hs[i];
+    try{
+      if(!e.download_url)throw new Error("нет ссылки на файл");
+      var r=await fetch(e.download_url,{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);
+      var wb=XLSX.read(await r.arrayBuffer(),{type:"array"}),fl=tplRowsOfBook(wb);
+      if(!fl){notTpl.push(e.name);continue}
+      items.push({name:e.name,rows:fl,N:tplDept(fl)});
+      sigs.push(e.name+":"+(e.sha||"")+":"+e.size);
+    }catch(x){notTpl.push(e.name+" (не открылся"+(x&&x.message?": "+x.message:"")+")")}
+  }
+  return{dn:dn,items:items,sigs:sigs,notTpl:notTpl};
+}
 async function importExtractsRun(){
   if(!window.XLSX){askAlert("Библиотека Excel не загрузилась.");return}
   var d=null,hs=null;
@@ -654,7 +693,7 @@ var _vbusy=false;
 async function importExtracts(){if(_vbusy)return;_vbusy=true;try{await importExtractsRun()}finally{_vbusy=false}}
 $("vyb").onclick=importExtracts;
 /* ===== автозагрузка выписок: при подключении папки (и при каждом открытии страницы) читаем подпапку «выписки», если файлы изменились ===== */
-var VSIG_KEY="vypsig4";
+var VSIG_KEY="vypsig5";
 /* импорт выписок только загружает данные; пары расставляются кнопкой «Добавить в расписание» */
 /* расставляет расписание по нагрузке только что загруженных преподавателей (уже стоящие пары не трогаются) */
 async function vypDirSilent(){
@@ -680,30 +719,40 @@ async function autoImportExtracts(){
   if(_vbusy||!window.XLSX)return;_vbusy=true;
   var showUn=UN_SHOW,unA=[];UN_SHOW=false;/* окно с «не попавшим» — только после кнопок «Импорт из папки проекта» / «Переподключить папку» */
   try{
-    var r0=await vypDirSilent(),d=r0.d;
-    if(!d){
-      var e=$("vk");if(e)e.textContent="Выписки: нет доступа к папке проекта — нажми «Подключить папку «Проекта»» или «Импорт из папки проекта»";
-      return;
-    }
-    var dn=d.name,sb=await vypSub(d);
-    if(sb.any){
-      if(!sb.h){vstat("Выписки: в папке «"+d.name+"» нет подпапки «"+sb.n+" Полугодие» (номер берётся из заголовка расписания)");return}
-      d=sb.h;dn=dn+"/"+d.name;
-    }
-    var hs=[];
-    for await(var en of d.values()){if(en.kind==="file"&&/\.xlsx$/i.test(en.name)&&en.name.charAt(0)!=="~")hs.push(en)}
-    hs.sort(function(a,b){return COL_RU.compare(a.name,b.name)});
-    var items=[],sigs=[],notTpl=[];
-    for(var i=0;i<hs.length;i++){
-      try{
-        var f=await hs[i].getFile(),wb=XLSX.read(await f.arrayBuffer(),{type:"array"}),fl=tplRowsOfBook(wb);
-        if(!fl){notTpl.push(hs[i].name);continue}
-        items.push({name:hs[i].name,rows:fl,N:tplDept(fl)});sigs.push(hs[i].name+":"+f.size+":"+f.lastModified);
-      }catch(x){notTpl.push(hs[i].name+" (не открылся)")}
+    var repo=githubPagesRepo(),dn="",items=[],sigs=[],notTpl=[],source="";
+    if(repo){
+      var remote=await repoExtracts(repo);
+      dn=remote.dn;items=remote.items;sigs=remote.sigs;notTpl=remote.notTpl;
+      source="repo:"+repo.owner+"/"+repo.repo+"@"+repo.branch+"/"+dn;
+    }else{
+      var r0=await vypDirSilent(),d=r0.d;
+      if(!d){
+        var e=$("vk");if(e)e.textContent="Выписки: нет доступа к папке проекта — нажми «Подключить папку «Проекта»» или «Импорт из папки проекта»";
+        return;
+      }
+      var dnm=d.name,sb=await vypSub(d);
+      if(sb.any){
+        if(!sb.h){vstat("Выписки: в папке «"+d.name+"» нет подпапки «"+sb.n+" Полугодие» (номер берётся из заголовка расписания)");return}
+        d=sb.h;dnm=dnm+"/"+d.name;
+      }
+      dn=dnm;
+      var hs=[];
+      for await(var en of d.values()){if(en.kind==="file"&&/\.xlsx$/i.test(en.name)&&en.name.charAt(0)!=="~")hs.push(en)}
+      hs.sort(function(a,b){return COL_RU.compare(a.name,b.name)});
+      for(var i=0;i<hs.length;i++){
+        try{
+          var f=await hs[i].getFile(),wb=XLSX.read(await f.arrayBuffer(),{type:"array"}),fl=tplRowsOfBook(wb);
+          if(!fl){notTpl.push(hs[i].name);continue}
+          items.push({name:hs[i].name,rows:fl,N:tplDept(fl)});
+          sigs.push(hs[i].name+":"+f.size+":"+f.lastModified);
+        }catch(x){notTpl.push(hs[i].name+" (не открылся)")}
+      }
+      source="local:"+dn;
     }
     if(!items.length){vstat("Выписки: в папке «"+dn+"» нет файлов по шаблону выписки");return}
     if(notTpl.length){vstat("Выписки: данные не обновлены — не все Excel-файлы соответствуют шаблону выписки. Пропущены: "+notTpl.join(", "));return}
-    var sig="v7|h"+vypHalfNum()+"|"+sigs.join("|"),prev="";/* версия правил импорта: повторно применить обновлённый разбор к тем же файлам */try{prev=localStorage.getItem(VSIG_KEY)||""}catch(x){}
+    var sig="v8|"+source+"|h"+vypHalfNum()+"|"+sigs.join("|"),prev="";
+    try{prev=localStorage.getItem(VSIG_KEY)||""}catch(x){}
     if(prev===sig){var kp={};items.forEach(function(it){var P=loadPlan(it.rows,it.N);if(P)P.subjects.forEach(function(x){kp[x]=1})});vypPrune(kp);vstat("Выписки: папка «"+dn+"», изменений нет (файлов: "+items.length+")");return}
     var ready=[],noDeptN=[];
     items.forEach(function(it){
@@ -889,4 +938,10 @@ function autoOpenAll(){
       }
     }catch(e){autoOpen0();autoOpenR0();autoOpenG0();autoOpenP0();autoOpenT0()}
   },"d");
+}
+/* На GitHub Pages выписки берутся из репозитория; не требуется выбирать папку на компьютере. */
+if(githubPagesRepo()){
+  var startRepoImport=function(){setTimeout(function(){autoImportExtracts()},0)};
+  if(document.readyState==="complete")startRepoImport();
+  else window.addEventListener("load",startRepoImport,{once:true});
 }

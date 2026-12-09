@@ -117,6 +117,7 @@ function anFill(setD,setSp){
   var cg=g.value;
   g.innerHTML='<option value="">— нет —</option>'+(s.value?groupsOf(s.value):[]).map(function(x){return'<option value="'+esc(x)+'">'+esc(s.value===COM?x:x.slice(s.value.length+1))+"</option>"}).join("");keep(g,cg);
   try{anMvFill()}catch(e){}
+  try{gdFill()}catch(e){}
 }
 /* после добавления: обновить все вкладки и фильтр «Расписания» */
 function anRefresh(setD,setSp){
@@ -180,6 +181,8 @@ function anRenameGroup(from,to){
   });
   if(REF.sg)Object.keys(REF.sg).forEach(function(s){REF.sg[s]=(REF.sg[s]||[]).map(function(g){return g===from?to:g}).filter(function(g,i,a){return a.indexOf(g)===i})});
   if(REF.cg)Object.keys(REF.cg).forEach(function(s){var o=REF.cg[s];if(o&&o[from]!=null){if(o[to]==null)o[to]=o[from];delete o[from]}});
+  if(REF.gnd&&REF.gnd[from]){if(!REF.gnd[to])REF.gnd[to]=REF.gnd[from];delete REF.gnd[from]}
+  GDSEL=GDSEL.map(function(g){return g===from?to:g});
   if(GS&&from.indexOf("-")<0)GS.forEach(function(r){r.n=(r.n||[]).map(function(g){return g===from?to:g}).filter(function(g,i,a){return a.indexOf(g)===i})});
   try{var ga=JSON.parse(localStorage.getItem("groupnamealias1")||"{}")||{};Object.keys(ga).forEach(function(k){if(ga[k]===from)ga[k]=to});ga[from]=to;localStorage.setItem("groupnamealias1",JSON.stringify(ga))}catch(e){}
   anAliasRename("g",from,to);
@@ -227,6 +230,7 @@ function anMove(){
   if(!base){anMsg("Нет основной группы нового курса ("+(r.c.join(" или ")||r.t)+"), от которой наследовать. Сначала создай её.",1);return}
   var ng=r.t;
   addGroup(ng);
+  if(REF.gnd&&REF.gnd[base]&&!REF.gnd[ng])REF.gnd[ng]=REF.gnd[base].slice();/* выходные дни — как у основной группы нового курса */
   /* расписание: копия занятий основной группы нового курса */
   if(!S.entries.some(function(e){return e.g===ng}))
     S.entries.filter(function(e){return e.g===base}).forEach(function(e){
@@ -296,6 +300,140 @@ $("anta").onclick=function(){
   anRefresh();anMsg("Преподаватель «"+v+"» добавлен на кафедру «"+d.id+"».");
 };
 anKey("andn","anda");anKey("ansn","ansa");anKey("angn","anga");anKey("anpn","anpa");anKey("antn","anta");anKey("antp","anta");
+/* ВЫХОДНЫЕ ДНИ ГРУПП. Группы выбираются как на вкладке «Преподаватели и предметы» («Выбрать группу…», «Убрать группу…», значки групп),
+   дни — тем же списком «Дни» (✓ — рабочий день, без галочки — выходной); клик — выбрать или снять день, двойной клик — оставить только этот день.
+   Выходные хранятся в REF.gnd = {группа: [номера дней]} (в prepodavateli.xlsx — лист «Выходные групп») и учитываются при расстановке,
+   переносе пар, автопересчёте и проверке расписания (см. gOff в groups.js). */
+var GDSEL=[];
+function gdSpecs(){
+  var d=anDept(),sp=[];
+  if(d)deptSpecs(d).forEach(function(x){if(sp.indexOf(x)<0)sp.push(x)});
+  else REF.d.forEach(function(x){deptSpecs(x).forEach(function(q){if(sp.indexOf(q)<0)sp.push(q)})});
+  return sp.filter(function(x){return x!==COM});
+}
+function gdInScope(g,sp){return g.indexOf("-")<0||sp.indexOf(specOf(g))>=0}
+function gdOpt(x){return'<option value="'+esc(x)+'">'+esc(x)+"</option>"}
+function gdFill(){
+  var n=$("gdn"),x=$("gdx");if(!n||!x)return;
+  var sp=gdSpecs(),nu={},full=[];
+  sp.forEach(function(s){numbersOf(s).forEach(function(k){nu[k]=1});groupsOf(s).forEach(function(g){full.push(g)})});
+  commonGroups().forEach(function(k){nu[k]=1});
+  n.innerHTML='<option value="">Выбрать группу…</option>'+Object.keys(nu).sort(gcmp).map(gdOpt).join("")+(full.length?'<optgroup label="Группа целиком">'+full.map(gdOpt).join("")+"</optgroup>":"");
+  n.value="";
+  GDSEL=GDSEL.filter(function(g){return GR.indexOf(g)>=0&&!isDeleted(g)});
+  var m={};GDSEL.forEach(function(g){var k=tgNumOf(g);m[k]=1;var b=k.split("(")[0];if(b)m[b]=1});
+  x.innerHTML='<option value="">Убрать группу…</option>'+Object.keys(m).sort(gcmp).map(gdOpt).join("");
+  x.value="";
+  gdRender();
+}
+/* выбранный номер добавляет группы с этим номером у специальностей кафедры (кафедра не выбрана — у всех); набранный текст — все подходящие по названию */
+function gdAdd(n,exact,q){
+  var sp=gdSpecs(),ex={},gl=[],qn=exact?"":gNorm(q||"");
+  GR.forEach(function(g){if(!isDeleted(g))ex[g]=1});
+  if(ex[n]&&n.indexOf("-")>=0){/* выбрана группа целиком (БАУ-11) */
+    if(qn&&gNorm(n).indexOf(qn)===0)Object.keys(ex).forEach(function(g){if(gNorm(g).indexOf(qn)===0&&gdInScope(g,sp))gl.push(g)});
+    else gl.push(n);
+  }else{
+    var ok=function(rest){
+      if(!qn)return rest===n;
+      var r=gNorm(rest);if(r.indexOf(qn)!==0)return false;
+      return!(/[0-9]$/.test(qn)&&/[a-zа-я]/.test(r.charAt(qn.length)));/* набрано число (11) — не берём 11ВВ, 11К…, только 11 и 11(…) */
+    };
+    Object.keys(ex).forEach(function(g){
+      if(g.indexOf("-")<0){if(n.indexOf("-")<0&&ok(g))gl.push(g);return}
+      sp.forEach(function(x){var pf=x+"-";if(g.indexOf(pf)===0&&ok(g.slice(pf.length)))gl.push(g)});
+    });
+  }
+  if(!gl.length){anMsg("Такой группы нет. Выбери другую кафедру или создай группу выше.",1);return}
+  gl.forEach(function(g){if(GDSEL.indexOf(g)<0)GDSEL.push(g)});gSort(GDSEL);
+  anMsg("");gdFill();
+}
+/* «Убрать группу…»: из выбора уходят все группы, номер которых начинается с выбранного */
+function gdDel(v,exact,q){
+  var qx=gNorm(exact?v:(q||v));if(!qx)return;
+  GDSEL=GDSEL.filter(function(g){return gNorm(tgNumOf(g)).indexOf(qx)!==0});
+  gdFill();
+}
+function gdDayBuild(){
+  var sw=$("gdsw");if(!sw)return;
+  var mk='<span style="display:inline-block;width:18px;color:var(--ac)"></span>';
+  sw.innerHTML='<div class="cbw dsw" style="min-width:150px"><button type="button" class="g dbtn" style="text-align:left" title="Выбери дни: клик — выбрать или снять день, двойной клик — оставить только этот день">Все дни \u25be</button><div class="cbl dlist" hidden>'
+   +'<div class="o dall" style="user-select:none" title="Выбрать все дни">'+mk+'Все дни</div>'
+   +DN.slice(0,S.days).map(function(x,j){return'<div class="o dopt" data-d="'+j+'" style="user-select:none">'+mk+x+"</div>"}).join("")
+   +"</div></div>";
+}
+/* галочки и подпись кнопки: ✓ у дня, если он рабочий у ВСЕХ выбранных групп */
+function gdDayMarks(){
+  var sw=$("gdsw");if(!sw)return;
+  var has=GDSEL.length>0,cw=[],j;
+  for(j=0;j<S.days;j++)if(has&&GDSEL.every(function(g){return!gOff(g,j)}))cw.push(j);
+  var all=!has||cw.length===S.days;
+  Array.prototype.forEach.call(sw.querySelectorAll(".dopt"),function(o){var on=!has||cw.indexOf(+o.dataset.d)>=0;o.classList.toggle("cur",on);o.firstChild.textContent=on?"\u2713":""});
+  var da=sw.querySelector(".dall");if(da){da.classList.toggle("cur",all);da.firstChild.textContent=all?"\u2713":""}
+  var b=sw.querySelector(".dbtn");
+  if(b){
+    b.textContent=(all?"Все дни":(cw.length?cw.map(function(k){return DN[k]}).join(", "):"Нет дней"))+" \u25be";
+    b.disabled=!has;b.style.opacity=has?"":".55";
+    b.title=has?"Выбери дни: клик — выбрать или снять день, двойной клик — оставить только этот день":"Сначала выбери группы";
+  }
+  if(!has){var l=sw.querySelector(".dlist");if(l)l.hidden=true}
+}
+function gdRender(){
+  var ch=$("gdch"),as=$("gdas");if(!ch||!as)return;
+  ch.innerHTML=GDSEL.length?GDSEL.map(function(g){
+    var l=gOffList(g);
+    return'<span class="chip" data-g="'+esc(g)+'">'+esc(g)+(l.length?" <em>вых.: "+esc(l.map(function(j){return DN[j]}).join(", "))+"</em>":"")+' <b data-x="'+esc(g)+'" title="Убрать группу из выбора">\u00d7</b></span>';
+  }).join(""):'<span class="mu">Выбери группу — затем отметь дни: у выбранных групп в снятые дни занятий не будет</span>';
+  var set=Object.keys(REF.gnd||{}).filter(function(g){return gOffList(g).length&&GR.indexOf(g)>=0&&!isDeleted(g)}).sort(gcmp);
+  as.innerHTML=set.length?'<span class="mu" style="margin-right:6px">Выходные заданы:</span>'+set.map(function(g){
+    return'<span class="chip" data-gs="'+esc(g)+'" title="Нажми, чтобы выбрать группу и изменить её дни">'+esc(g)+" <em>"+esc(gOffList(g).map(function(j){return DN[j]}).join(", "))+'</em> <b data-gc="'+esc(g)+'" title="Снять выходные у группы">\u00d7</b></span>';
+  }).join(""):"";
+  gdDayMarks();
+}
+function gdChanged(){rsave();gdRender()}
+/* день d: если он рабочий у всех выбранных групп — делаем выходным у всех, иначе — рабочим у всех (остальные дни не трогаем) */
+function gdToggle(d){
+  if(!GDSEL.length)return;
+  var allWork=GDSEL.every(function(g){return!gOff(g,d)});
+  GDSEL.forEach(function(g){var l=gOffList(g).filter(function(x){return x!==d});if(allWork)l.push(d);gOffSet(g,l)});
+  gdChanged();
+}
+function gdOnly(d){
+  if(!GDSEL.length)return;
+  GDSEL.forEach(function(g){var l=[];for(var j=0;j<S.days;j++)if(j!==d)l.push(j);gOffSet(g,l)});
+  gdChanged();
+}
+function gdAllDays(){if(!GDSEL.length)return;GDSEL.forEach(function(g){gOffSet(g,[])});gdChanged()}
+(function(){
+  if(!$("gdn")||!$("gdsw"))return;
+  try{combo($("gdn"),240);combo($("gdx"),240);tgWire($("gdn"));tgWire($("gdx"))}catch(e){if(window.console)console.error(e)}
+  gdDayBuild();
+  $("gdn").onchange=function(){var v=this.value,ex=!!this._exact,q=this._q||"";this._exact=false;this._q="";this.value="";if(v)gdAdd(v,ex,q)};
+  $("gdx").onchange=function(){var v=this.value,ex=!!this._exact,q=this._q||"";this._exact=false;this._q="";this.value="";if(v)gdDel(v,ex,q)};
+  $("gdall").onclick=function(){var sp=gdSpecs();GR.forEach(function(g){if(!isDeleted(g)&&gdInScope(g,sp)&&GDSEL.indexOf(g)<0)GDSEL.push(g)});gSort(GDSEL);gdFill()};
+  $("gdnone").onclick=function(){GDSEL=[];gdFill()};
+  $("gdsw").addEventListener("click",function(e){
+    var btn=e.target.closest&&e.target.closest(".dbtn");
+    if(btn){
+      if(btn.disabled)return;
+      var l=btn.parentNode.querySelector(".dlist"),was=l.hidden;
+      Array.prototype.forEach.call(document.querySelectorAll(".dlist"),function(x){x.hidden=true});l.hidden=!was;return;
+    }
+    if(e.target.closest&&e.target.closest(".dall")){gdAllDays();return}
+    var o=e.target.closest&&e.target.closest(".dopt");if(o)gdToggle(+o.dataset.d);
+  });
+  $("gdsw").addEventListener("dblclick",function(e){var o=e.target.closest&&e.target.closest(".dopt");if(!o)return;e.preventDefault();gdOnly(+o.dataset.d)});
+  $("gdch").addEventListener("click",function(e){
+    var b=e.target.closest&&e.target.closest("[data-x]");if(!b)return;
+    var g=b.getAttribute("data-x");GDSEL=GDSEL.filter(function(x){return x!==g});gdFill();
+  });
+  $("gdas").addEventListener("click",function(e){
+    var c=e.target.closest&&e.target.closest("[data-gc]");
+    if(c){var g=c.getAttribute("data-gc");gOffSet(g,[]);gdChanged();return}
+    var s=e.target.closest&&e.target.closest("[data-gs]");
+    if(s){var g2=s.getAttribute("data-gs");if(GDSEL.indexOf(g2)<0){GDSEL.push(g2);gSort(GDSEL)}gdFill()}
+  });
+})();
 (function(){
   if(typeof sfFill==="function"){var _sf=sfFill;sfFill=function(){var r=_sf.apply(this,arguments);try{anFill()}catch(e){}return r}}
   try{combo($("ang"),270)}catch(e){if(window.console)console.error(e)}/* выбор группы с поиском — как в «Преподаватели и предметы» */

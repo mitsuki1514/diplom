@@ -226,11 +226,11 @@ function loadPlan(rows,N){
     var al0=unAlias("t",str);if(al0)return[al0];
     var raw=String(str==null?"":str).replace(/\s+/g," ").trim(),s=raw.replace(/\([^)]*\)/g," ").replace(/\s+/g," ").trim();
     if(!raw)return[];
-    var L="А-ЯЁӘІҢҒҮҰҚӨҺA-Z",l="а-яёәіңғүұқөһa-z",re=new RegExp("(["+L+"]["+l+"\\-]+)\\s+(["+L+"])\\.?\\s*(["+L+"])?\\.?(?!["+l+"])","g"),out=[],m;
+    var L="А-ЯЁӘІҢҒҮҰҚӨҺA-Z",l="а-яёәіңғүұқөһa-z",re=new RegExp("(["+L+"]["+l+"\\-]+)\\s+(["+L+"])\\.?\\s*(["+L+"])?\\.?(?!["+l+"])","gi"),out=[],m;
     while((m=re.exec(s))){var nm=m[1]+" "+m[2]+"."+(m[3]?m[3]+".":"");if(out.indexOf(nm)<0)out.push(nm)}
     if(out.length)return out;
     /* Полное ФИО из двух или трёх слов тоже распознаётся автоматически. */
-    var fullRe=/^([А-ЯЁӘІҢҒҮҰҚӨҺA-Z][а-яёәіңғүұқөһa-z-]+)\s+([А-ЯЁӘІҢҒҮҰҚӨҺA-Z][а-яёәіңғүұқөһa-z-]+)(?:\s+([А-ЯЁӘІҢҒҮҰҚӨҺA-Z][а-яёәіңғүұқөһa-z-]+))?$/i;
+    var fullRe=/^([А-ЯЁӘІҢҒҮҰҚӨҺA-Z][а-яёәіңғүұқөһa-z-]+)\s+([А-ЯЁӘІҢҒҮҰҚӨҺA-Z][а-яёәіңғүұқөһa-z-]+)(?:\s+([А-ЯЁӘІҢҒҮҰҚӨҺA-Z][а-яёәіңғүұқөһa-z-]+))?$/
     var parts=s.split(/[;,\/\n]+/).map(function(x){return x.replace(/\s+/g," ").trim()}).filter(Boolean),full=[];
     parts.forEach(function(x){var q=fullRe.exec(x);if(q)full.push(q[1]+" "+q[2]+(q[3]?" "+q[3]:""))});
     if(parts.length&&full.length===parts.length)return full.filter(function(x,i,z){return z.indexOf(x)===i});

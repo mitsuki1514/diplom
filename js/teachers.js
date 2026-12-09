@@ -104,7 +104,7 @@ function whyFail(g,sb,tc,p){
   S.entries.forEach(function(e){if(e.tc===tc)slots(e).forEach(function(x){if(!tl[x.d+"|"+x.p]){tl[x.d+"|"+x.p]=1;tN++}})});
   var freeTxt=[],capacity=0;
   for(var d=0;d<S.days;d++){
-    if(nd.indexOf(d)>=0||gOff(g,d)){off++;continue}
+    if(nd.indexOf(d)>=0){off++;continue}
     var occ=dayOcc(g,d),capFull=subjDayN(g,sb,d)+1>cap,fr=[];
     for(var pp=1;pp<=S.pairs;pp++){
       total++;
@@ -118,7 +118,7 @@ function whyFail(g,sb,tc,p){
     }
     if(fr.length){freeTxt.push(DN[d]+": "+fr.join(","));capacity+=Math.min(fr.length,cap)}
   }
-  if(!total)return "нет ни одного рабочего дня: все дни недели отмечены выходными у преподавателя или у группы";
+  if(!total)return "преподаватель не может ни в один день недели (все дни отмечены выходными)";
   var r=["нужно пар в неделю: "+npairs];
   r.push("у преподавателя занято клеток: "+tN+" из "+(S.days-off)*S.pairs);
   r.push("занято у самой группы: "+grpBusy);
@@ -432,7 +432,6 @@ function rst(t){$("rk").textContent=t}
 function applyRef(o){o=fixRef(o);
   if(PSRC||!o.sbj){o.sbj=REF.sbj||[];o.cr=REF.cr||{};o.mx=REF.mx||{};o.sg=REF.sg||{};o.cg=REF.cg||{}}
   else{o.mx=Object.assign({},REF&&REF.mx||{},o.mx||{});o.sg=Object.assign({},REF&&REF.sg||{},o.sg||{});o.cg=Object.assign({},REF&&REF.cg||{},o.cg||{})}
-  if(o.gnd===undefined&&REF&&REF.gnd)o.gnd=REF.gnd;/* в файле нет листа «Выходные групп» — выходные групп остаются как были */
   if(Array.isArray(o.gr)&&!GR.length){GR=o.gr.slice();gsave()}delete o.gr;
   o.d.forEach(function(d){}); o.t.forEach(function(t){if(t.d&&!o.d.some(function(d){return d.id===t.d}))o.d.push({id:t.d,specs:[]})});
   REF=o;ensureSocial();if(typeof staffEnforce==="function")staffEnforce();pruneAll();renderR();refreshAll();
@@ -446,10 +445,6 @@ function refXlsx(){
   XLSX.utils.book_append_sheet(wb,w1,"Преподаватели");XLSX.utils.book_append_sheet(wb,w2,"Кафедры");
   var sl=(REF.sbj||[]).slice();Object.keys(REF.cr||{}).forEach(function(x){if(sl.indexOf(x)<0)sl.push(x)});
   var w4=XLSX.utils.aoa_to_sheet([["Предмет","Кредиты за семестр","Макс. пар в день","Группы","Кредиты отдельных групп"]].concat(sl.map(function(x){return[x,crOf(x)?+crOf(x):"",mxOf(x),((REF.sg&&REF.sg[x])||[]).join(", "),cgStr(x)]})));w4["!cols"]=[{wch:40},{wch:20},{wch:18},{wch:50},{wch:40}];if(!(PSRC||PH))XLSX.utils.book_append_sheet(wb,w4,"Предметы");
-  /* выходные дни групп (вкладка «Добавить новое») */
-  var gn=[["Название группы","Выходные дни"]];
-  Object.keys(REF.gnd||{}).filter(function(g){return(REF.gnd[g]||[]).length&&!isDeleted(g)}).sort(gcmp).forEach(function(g){gn.push([g,REF.gnd[g].map(function(j){return DN[j]}).join(", ")])});
-  var w5=XLSX.utils.aoa_to_sheet(gn);w5["!cols"]=[{wch:30},{wch:24}];XLSX.utils.book_append_sheet(wb,w5,"Выходные групп");
   return XLSX.write(wb,{bookType:"xlsx",type:"array"});
 }
 function parseRef(buf){
@@ -470,8 +465,6 @@ function parseRef(buf){
     s2.rows.slice(s2.h.i+1).filter(function(r){return String(hdCell(r,s2.h.c.id)).trim()}).forEach(function(r){var id=String(hdCell(r,s2.h.c.id)).trim();if(dseen[id])return;dseen[id]=1;d.push({id:id,specs:L(hdCell(r,s2.h.c.sp),","),sj:L(hdCell(r,c2.sj),";")})});
   });
   var o={d:d,t:t};
-  var s5=hdSheets(wb,{g:/^название группы$/,nd:/^выходные дни/});
-  if(s5.length){o.gnd={};s5.forEach(function(s){s.rows.slice(s.h.i+1).forEach(function(r){var g=String(hdCell(r,s.h.c.g)).trim(),l=L(hdCell(r,s.h.c.nd),",").map(function(x){return DN.indexOf(x)}).filter(function(j){return j>=0});if(g&&l.length)o.gnd[g]=l})})}
   var s3=hdSheets(wb,HD.gr,hdIsGr);
   if(s3.length){o.gr=[];s3.forEach(function(s){s.rows.slice(s.h.i+1).forEach(function(r){var g=String(hdCell(r,s.h.c.g)).trim();if(g&&o.gr.indexOf(g)<0)o.gr.push(g)})})}
   var s4=hdSheets(wb,HD.subj);

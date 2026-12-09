@@ -896,9 +896,3 @@ function autoOpenAll(){
     }catch(e){autoOpen0();autoOpenR0();autoOpenG0();autoOpenP0();autoOpenT0()}
   },"d");
 }
-/* На GitHub Pages выписки берутся из репозитория; не требуется выбирать папку на компьютере. */
-if(githubPagesRepo()){
-  var startRepoImport=function(){setTimeout(function(){autoImportExtracts()},0)};
-  if(document.readyState==="complete")startRepoImport();
-  else window.addEventListener("load",startRepoImport,{once:true});
-}

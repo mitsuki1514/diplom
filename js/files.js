@@ -632,7 +632,8 @@ async function importExtractsRun(){
   if(!window.XLSX){askAlert("Библиотека Excel не загрузилась.");return}
   var repo=githubPagesRepo(),items=[],bad=[],sigs=[],dn="",d=null,hs=null;
   if(repo){
-    var remote=await repoExtracts(repo);
+    var remote;
+    try{remote=await repoExtracts(repo)}catch(e){askAlert("Не удалось загрузить выписки из GitHub: "+(e&&e.message?e.message:"ошибка сети"));return}
     dn=remote.dn;items=remote.items;bad=remote.notTpl;sigs=remote.sigs;
     items.forEach(function(it){if(!it.N)it.N=$("ed2").value});
   }else{

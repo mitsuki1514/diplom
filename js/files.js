@@ -163,7 +163,7 @@ function loadPlan(rows,N){
   if(!rows||rows.length<2)return null;
   var hd=rows[0].map(function(x){return String(x==null?"":x).trim().toUpperCase()});
   function ix(n,d){var i=hd.indexOf(n);return i<0?d:i}
-  var cG=ix("ГРУППА",0),cP=ix("ПЛАТОН",1),cR=ix("РЕАЛ",2),cK=ix("ДИСЦИПЛИНА КАЗ",3),cU=ix("ДИСЦИПЛИНА РУС",4),cL=(function(){for(var q=0;q<hd.length;q++)if(/^ГРУППЫ(\s|\(|$)/.test(hd[q]))return q;return 5})(),cC=ix("КР",6),cN=ix("ПРИМЕЧАНИЕ",10),cLK=ix("ЛК",-1),cPR=ix("ПР",-1),cLB=ix("ЛБ",-1),cS=ix("СЕМЕСТР",-1);
+  var cG=ix("ГРУППА",0),cP=ix("ПЛАТОН",-1),cR=ix("РЕАЛ",-1),cK=ix("ДИСЦИПЛИНА КАЗ",3),cU=ix("ДИСЦИПЛИНА РУС",4),cL=(function(){for(var q=0;q<hd.length;q++)if(/^ГРУППЫ(\s|\(|$)/.test(hd[q]))return q;return 5})(),cC=ix("КР",6),cN=ix("ПРИМЕЧАНИЕ",10),cLK=ix("ЛК",-1),cPR=ix("ПР",-1),cLB=ix("ЛБ",-1),cS=ix("СЕМЕСТР",-1);
   var dept=REF.d.filter(function(d){return d.id===N})[0];if(!dept)return null;
   var progs={},own={},grSet={};
   REF.d.forEach(function(d){d.specs.forEach(function(x){progs[x]=1})});
@@ -262,7 +262,7 @@ function loadPlan(rows,N){
   }
   for(var i=1;i<rows.length;i++){
     var r=rows[i];if(!r||!r.some(function(v){return String(v==null?"":v).trim()}))continue;
-    if(String(r[cP]==null?"":r[cP]).trim().toUpperCase()==="ПЛАТОН")continue;/* повторная строка заголовков */
+    if(cP>=0&&String(r[cP]==null?"":r[cP]).trim().toUpperCase()==="ПЛАТОН")continue;/* повторная строка заголовков */
     used++;
     if(cN<r.length&&String(r[cN]==null?"":r[cN]).trim())noteRows++;
     /* каждый столбец проверяется по содержимому: семестр — целое число, названия дисциплин — текст с буквами */
@@ -285,7 +285,7 @@ function loadPlan(rows,N){
       var o=subj[v.nm]||(subj[v.nm]={cr:{}});if(v.kz&&sK&&sK!==sU)o.kz=1;if(!v.kz)o.ru=1;var cr=parseFloat(String(r[cC]==null?"":r[cC]).replace(",","."));
       if(cr>0)o.cr[cr]=(o.cr[cr]||0)+1;
     });
-    /* преподаватель — из столбца «РЕАЛ» (столбец «ПЛАТОН» для привязки не используется) */
+    /* Имя преподавателя берётся только из «РЕАЛ». «ПЛАТОН» — отдельная внешняя связь. */
     var names=tnames(r[cR]);
     /* Группы предмета сохраняются отдельно от преподавателя: в выписке предмет может иметь группы,
        даже если ячейка «РЕАЛ» пустая. Это нужно и для последующего назначения преподавателя. */
@@ -294,11 +294,10 @@ function loadPlan(rows,N){
       var sg=subjGr[v.nm]||(subjGr[v.nm]={});v.g.forEach(function(g){sg[g]=1});
       if(!names.length){var fg=freeGr[v.nm]||(freeGr[v.nm]={});v.g.forEach(function(g){fg[g]=1})}
     });
-    /* значение РЕАЛ всегда сохраняется; если имя указано только в ПЛАТОН, оно остаётся подсказкой и не подменяет РЕАЛ */
+    /* В список преподавателей добавляется только имя из «РЕАЛ». */
     if(vr.some(function(v){return v.nm})){
-      var rTx=String(r[cR]==null?"":r[cR]).replace(/\s+/g," ").trim(),pTx=cP>=0&&cP!==cR?String(r[cP]==null?"":r[cP]).replace(/\s+/g," ").trim():"";
-      if(rTx&&!names.length)addUn("t","РЕАЛ",rTx,"не похоже на «Фамилия И.О.»",vr,good,r);
-      if(pTx&&!names.length)tnames(pTx).forEach(function(n1){addUn("t","ПЛАТОН",n1,"указан только в столбце ПЛАТОН (в РЕАЛ пусто или не имя) — преподаватель не добавлен",vr,good,r)});
+      var rTx=String(r[cR]==null?"":r[cR]).replace(/\s+/g," ").trim();
+      if(rTx&&!names.length)addUn("t","РЕАЛ",rTx,"не удалось разобрать значение столбца «РЕАЛ»",vr,good,r);
     }
     /* группа не распознана: пропуск строки */
     if(!good.length){var gTx=String(r[cG]==null?"":r[cG]).replace(/\s+/g," ").trim();if(gTx&&vr.some(function(v){return v.nm}))addUn("g","Группа",gTx.replace(/^группа[\s_]*/i,"").replace(/_+/g," ").trim()||gTx,"не распознано как группа",vr,good,r)}
@@ -693,7 +692,7 @@ var _vbusy=false;
 async function importExtracts(){if(_vbusy)return;_vbusy=true;try{await importExtractsRun()}finally{_vbusy=false}}
 $("vyb").onclick=importExtracts;
 /* ===== автозагрузка выписок: при подключении папки (и при каждом открытии страницы) читаем подпапку «выписки», если файлы изменились ===== */
-var VSIG_KEY="vypsig5";
+var VSIG_KEY="vypsig6";
 /* импорт выписок только загружает данные; пары расставляются кнопкой «Добавить в расписание» */
 /* расставляет расписание по нагрузке только что загруженных преподавателей (уже стоящие пары не трогаются) */
 async function vypDirSilent(){
@@ -751,7 +750,7 @@ async function autoImportExtracts(){
     }
     if(!items.length){vstat("Выписки: в папке «"+dn+"» нет файлов по шаблону выписки");return}
     if(notTpl.length){vstat("Выписки: данные не обновлены — не все Excel-файлы соответствуют шаблону выписки. Пропущены: "+notTpl.join(", "));return}
-    var sig="v8|"+source+"|h"+vypHalfNum()+"|"+sigs.join("|"),prev="";
+    var sig="v9|"+source+"|h"+vypHalfNum()+"|"+sigs.join("|"),prev="";
     try{prev=localStorage.getItem(VSIG_KEY)||""}catch(x){}
     if(prev===sig){var kp={};items.forEach(function(it){var P=loadPlan(it.rows,it.N);if(P)P.subjects.forEach(function(x){kp[x]=1})});vypPrune(kp);vstat("Выписки: папка «"+dn+"», изменений нет (файлов: "+items.length+")");return}
     var ready=[],noDeptN=[];

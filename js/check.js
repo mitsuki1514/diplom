@@ -41,8 +41,8 @@ function checkSchedule(){
     var u={};a.forEach(function(x){u[x.e.s+"|"+x.e.tc]=x});var keys=Object.keys(u);if(keys.length<2)return;
     var p=k.split("|");add("Аудитория занята","Аудитория "+a[0].r+": "+dn(+p[1])+", "+p[2]+" пара — "+keys.map(function(z){var x=u[z];return"«"+x.e.s+"» ("+x.e.tc+", "+x.e.g+")"}).join(" и "))});
   /* 6. лимиты в день */
-  Object.keys(perGD).forEach(function(k){var o=perGD[k];
-    if(o.n>pairs)add("Лимит пар в день","Группа "+o.g+", "+dn(o.d)+": "+o.n+" пар (максимум "+pairs+")");
+  Object.keys(perGD).forEach(function(k){var o=perGD[k],limit=dayPairLimit(o.d);
+    if(o.n>limit)add("Лимит пар в день","Группа "+o.g+", "+dn(o.d)+": "+o.n+" пар (максимум "+limit+")");
     Object.keys(o.s).forEach(function(s){var q=o.s[s];if(q.n>q.cap)add("Лимит предмета в день","Группа "+o.g+", "+dn(o.d)+": «"+s+"» — "+q.n+" пар (максимум "+q.cap+")")})});
   /* 7. порядок лекций и практик */
   Object.keys(ord).forEach(function(k){var o=ord[k];

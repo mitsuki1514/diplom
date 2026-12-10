@@ -65,7 +65,7 @@ try{var r=localStorage.getItem("sched4b");if(r)S=JSON.parse(r)}catch(e){}
 S.days=6;
 S.pairs=8;
 /* В обычные дни доступно 8 пар, в субботу — 5. */
-function dayPairLimit(d){return DN[d]==="Сб"?Math.min(5,S.pairs):S.pairs}
+function dayPairLimit(d){return DN[d]==="Сб"?5:S.pairs}
 /* запись в localStorage откладывается (несколько правок подряд = одна запись); при закрытии вкладки сбрасывается сразу */
 var _svT=0,_rst=0;
 function saveNow(){clearTimeout(_svT);_svT=0;try{localStorage.setItem("sched4b",JSON.stringify(S))}catch(e){}}

@@ -14,6 +14,7 @@ function checkSchedule(){
     if(!sl.length)add("Сетка","Пустое занятие ("+what+")");
     sl.forEach(function(x){
       if(x.p<1||x.p>pairs)add("Сетка","Пара вне сетки: "+what+", "+dn(e.day)+", "+x.p+" пара (всего пар в день: "+pairs+")");
+       if(x.p>dayPairLimit(e.day))add("Лимит пар в день","Группа "+e.g+": "+dn(e.day)+", "+x.p+" пара (максимум "+dayPairLimit(e.day)+")");
       var kg=e.g+"|"+e.day+"|"+x.p;(occG[kg]=occG[kg]||[]).push(e);
       var kt=e.tc+"|"+e.day+"|"+x.p;(occT[kt]=occT[kt]||[]).push({e:e,r:rkey(x.r)});
       var r=rkey(x.r);

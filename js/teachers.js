@@ -63,9 +63,10 @@ function renderTS(){
   var dm=gDims("txw"),tw=80+dm.rem+dm.cw*tl.length;
   var h='<div class="xh">'+tchHead(P,b.dept)+'</div><table style="table-layout:fixed;width:'+tw+'px;min-width:'+tw+'px"><colgroup><col style="width:34px"><col style="width:'+(46+dm.rem)+'px">'+tl.map(function(){return'<col style="width:'+dm.cw+'px">'}).join("")+'</colgroup><thead><tr><th class="hd">дни неде-ли</th><th class="hd">время</th>'+tl.map(function(t){return'<th class="tpick" data-tn="'+esc(t)+'" style="cursor:pointer" title="Нажми, чтобы открыть этого преподавателя в поле «Преподаватель»">'+esc(t)+"</th>"}).join("")+"</tr></thead><tbody>";
   for(var d=0;d<S.days;d++){
-    for(var p=0;p<S.pairs;p++){
+    var lim=dayPairLimit(d);
+    for(var p=0;p<lim;p++){
       var tm=String(PT[p]||"").split(":");
-      h+='<tr'+(p===0?' class="ds"':"")+">"+(p===0?'<td class="dn" rowspan="'+S.pairs+'"><div>'+DK[d][0]+" - "+DK[d][1]+"</div></td>":"")+'<td class="tm">'+(tm.length>1?tm[0]+" <sup>"+tm[1]+"</sup>":esc(PT[p]||String(p+1)))+"</td>";
+      h+='<tr'+(p===0?' class="ds"':"")+">"+(p===0?'<td class="dn" rowspan="'+lim+'"><div>'+DK[d][0]+" - "+DK[d][1]+"</div></td>":"")+'<td class="tm">'+(tm.length>1?tm[0]+" <sup>"+tm[1]+"</sup>":esc(PT[p]||String(p+1)))+"</td>";
       tl.forEach(function(t){var c=D.cell[t+"|"+d+"|"+p];h+='<td data-t="'+esc(t)+'" data-d="'+d+'" data-p="'+(p+1)+'">'+(c?tchCell(c,t,d,p):"")+"</td>"});
       h+="</tr>";
     }
@@ -106,7 +107,7 @@ function whyFail(g,sb,tc,p){
   for(var d=0;d<S.days;d++){
     if(nd.indexOf(d)>=0||gOff(g,d)){off++;continue}
     var occ=dayOcc(g,d),capFull=subjDayN(g,sb,d)+1>cap,fr=[];
-    for(var pp=1;pp<=S.pairs;pp++){
+    for(var pp=1;pp<=dayPairLimit(d);pp++){
       total++;
       if(occ[pp]){grpBusy++;continue}
       if(capFull){capOut++;continue}
@@ -120,7 +121,7 @@ function whyFail(g,sb,tc,p){
   }
   if(!total)return "нет ни одного рабочего дня: все дни недели отмечены выходными у преподавателя или у группы";
   var r=["нужно пар в неделю: "+npairs];
-  r.push("у преподавателя занято клеток: "+tN+" из "+(S.days-off)*S.pairs);
+  r.push("у преподавателя занято клеток: "+tN+" из "+total);
   r.push("занято у самой группы: "+grpBusy);
   if(capOut)r.push("лимит пар предмета в день ("+cap+"): "+capOut);
   r.push("занято у преподавателя другими предметами: "+tchBusy);
@@ -400,7 +401,7 @@ function printTeachers(){
       var ch=tl.slice(i,i+MAXG),n=ch.length,cw=(80+200*n>AV)?Math.floor((AV-86)/n):200,pageOpen=false;
       for(var d0=0;d0<S.days;d0+=2){
         var dp=[d0,d0+1].filter(function(x){return x<S.days});
-        var any=dp.some(function(d){return ch.some(function(t){for(var p=0;p<S.pairs;p++)if(D.cell[t+"|"+d+"|"+p])return true;return false})});
+        var any=dp.some(function(d){return ch.some(function(t){for(var p=0;p<dayPairLimit(d);p++)if(D.cell[t+"|"+d+"|"+p])return true;return false})});
         if(!any)continue;
         if(!pageOpen){
           h+='<div'+(firstPage?"":' class="brk"')+'>';firstPage=false;pageOpen=true;
@@ -408,9 +409,10 @@ function printTeachers(){
         }
         h+='<div class="ps"><table><colgroup><col style="width:34px"><col style="width:46px">'+ch.map(function(){return'<col style="width:'+cw+'px">'}).join("")+'</colgroup><thead><tr><th class="hd">дни неде-ли</th><th class="hd">время</th>'+ch.map(function(t){return"<th>"+esc(t)+"</th>"}).join("")+"</tr></thead><tbody>";
         dp.forEach(function(d){
-          for(var p=0;p<S.pairs;p++){
+          var lim=dayPairLimit(d);
+          for(var p=0;p<lim;p++){
             var tm=String(PT[p]||"").split(":");
-            h+='<tr'+(p===0?' class="ds"':"")+">"+(p===0?'<td class="dn" rowspan="'+S.pairs+'"><div>'+DK[d][0]+" - "+DK[d][1]+"</div></td>":"")+'<td class="tm">'+(tm.length>1?tm[0]+" <sup>"+tm[1]+"</sup>":esc(PT[p]||String(p+1)))+"</td>";
+            h+='<tr'+(p===0?' class="ds"':"")+">"+(p===0?'<td class="dn" rowspan="'+lim+'"><div>'+DK[d][0]+" - "+DK[d][1]+"</div></td>":"")+'<td class="tm">'+(tm.length>1?tm[0]+" <sup>"+tm[1]+"</sup>":esc(PT[p]||String(p+1)))+"</td>";
             ch.forEach(function(t){var c=D.cell[t+"|"+d+"|"+p];h+="<td>"+(c?tchCell(c):"")+"</td>"});
             h+="</tr>";
           }

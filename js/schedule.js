@@ -650,15 +650,16 @@ $("prn").onclick=function(){
       var ch=gl.slice(i,i+MAXG),hdr=false;/* шапка — на первом листе каждого набора групп (Пн–Ср) */
       for(var d0=0;d0<S.days;d0+=DPP){
         var dp=[];for(var k=d0;k<d0+DPP&&k<S.days;k++)dp.push(k);
-        var any=dp.some(function(d){return ch.some(function(g){for(var p=0;p<S.pairs;p++)if(cell[g+"|"+d+"|"+p])return true;return false})});
+        var any=dp.some(function(d){return ch.some(function(g){for(var p=0;p<dayPairLimit(d);p++)if(cell[g+"|"+d+"|"+p])return true;return false})});
         if(!any)continue;
         h+='<div class="pgx'+(firstPage?"":" brk")+'">';firstPage=false;
         if(!hdr){hdr=true;h+='<div class="xh"><div class="xu">"Утверждаю"<br>Проректор по УМР ____________ Имангазинова Д.К.</div><div class="xt">Р А С П И С А Н И Е занятий на '+P.half+' полугодие '+P.yr+' уч. год'+(bl.dept?'<br>Кафедра "'+esc(bl.dept)+'"':"")+'</div></div>'}
         h+='<div class="ps"><table><colgroup><col style="width:34px"><col style="width:46px">'+ch.map(function(){return"<col>"}).join("")+'</colgroup><thead><tr><th class="hd">дни неде-ли</th><th class="hd">время</th>'+ch.map(function(g){return"<th>"+esc(g)+"</th>"}).join("")+"</tr></thead><tbody>";
         dp.forEach(function(d){
-          for(var p=0;p<S.pairs;p++){
+          var lim=dayPairLimit(d);
+          for(var p=0;p<lim;p++){
             var tm=String(PT[p]||"").split(":");
-            h+='<tr'+(p===0?' class="ds"':"")+">"+(p===0?'<td class="dn" rowspan="'+S.pairs+'"><div>'+DK[d][0]+" - "+DK[d][1]+"</div></td>":"")+'<td class="tm">'+(tm.length>1?tm[0]+" <sup>"+tm[1]+"</sup>":esc(PT[p]||String(p+1)))+"</td>";
+            h+='<tr'+(p===0?' class="ds"':"")+">"+(p===0?'<td class="dn" rowspan="'+lim+'"><div>'+DK[d][0]+" - "+DK[d][1]+"</div></td>":"")+'<td class="tm">'+(tm.length>1?tm[0]+" <sup>"+tm[1]+"</sup>":esc(PT[p]||String(p+1)))+"</td>";
             ch.forEach(function(g){var it=cell[g+"|"+d+"|"+p];
               h+=it?"<td><div class=\"c\">"+esc(it.e.s)+" ("+TYA[it.t]+")"+"<i>"+esc(plShow(it.e))+(it.r?" <b>"+esc(it.r)+"</b>":"")+"</i></div></td>":"<td></td>"});
             h+="</tr>";
@@ -859,9 +860,10 @@ function sfRenderTeacher(){
   $("tb").style.cssText="table-layout:fixed;width:"+tw+"px;min-width:"+tw+"px";
   var h='<colgroup><col style="width:34px"><col style="width:'+(46+dm.rem)+'px"><col style="width:'+cw+'px">'+FILL(nf,'<col style="width:'+cw+'px">')+'</colgroup><thead><tr><th class="hd">дни неде-ли</th><th class="hd">время</th><th class="cur">'+esc(byT?SF.t:SF.s)+'</th>'+FILL(nf,'<th class="fl"></th>')+'</tr></thead><tbody>';
   for(var d=0;d<S.days;d++){
-    for(var p=0;p<S.pairs;p++){
+    var lim=dayPairLimit(d);
+    for(var p=0;p<lim;p++){
       var tm=String(PT[p]||"").split(":"),c=cell[d+"|"+p]||[],mv=!!SF.t;/* выбран преподаватель — пары можно двигать и убирать, как в общем расписании */
-      h+="<tr"+(p===0?' class="ds"':"")+">"+(p===0?'<td class="dn" rowspan="'+S.pairs+'"><div>'+DK[d][0]+" - "+DK[d][1]+"</div></td>":"")+'<td class="tm">'+(tm.length>1?tm[0]+" <sup>"+tm[1]+"</sup>":esc(PT[p]||String(p+1)))+"</td><td"+(mv?' data-t="'+esc(SF.t)+'" data-d="'+d+'" data-p="'+(p+1)+'"':"")+">"
+      h+="<tr"+(p===0?' class="ds"':"")+">"+(p===0?'<td class="dn" rowspan="'+lim+'"><div>'+DK[d][0]+" - "+DK[d][1]+"</div></td>":"")+'<td class="tm">'+(tm.length>1?tm[0]+" <sup>"+tm[1]+"</sup>":esc(PT[p]||String(p+1)))+"</td><td"+(mv?' data-t="'+esc(SF.t)+'" data-d="'+d+'" data-p="'+(p+1)+'"':"")+">"
         +c.map(function(a){var at="",rm="";
           if(mv){var sb=esc(byT?a.n:SF.s),ta=' data-t="'+esc(SF.t)+'" data-d="'+d+'" data-p="'+(p+1)+'" data-s="'+sb+'"';
             at=' draggable="true"'+ta;rm='<span class="rm noprint" data-tr="1"'+ta+' title="Убрать эту пару">×</span>'}
@@ -896,9 +898,10 @@ function render(){
   var h='<colgroup><col style="width:34px"><col style="width:'+(46+dm.rem)+'px">'+gl.map(function(){return'<col style="width:'+cw+'px">'}).join("")+FILL(nf,'<col style="width:'+cw+'px">')+'</colgroup><thead><tr><th class="hd">дни неде-ли</th><th class="hd">время</th>'+gl.map(function(g){return'<th class="'+(cur[g]?"cur":"")+'" onclick="gotoGroup(this.dataset.g)" data-g="'+esc(g)+'" title="Выбрать группу">'+esc(g)+"</th>"}).join("")+FILL(nf,'<th class="fl"></th>')+"</tr></thead><tbody>";
   var TCM=tcMap();
   for(var d=0;d<S.days;d++){
-    for(var p=0;p<S.pairs;p++){
+    var lim=dayPairLimit(d);
+    for(var p=0;p<lim;p++){
       var tm=String(PT[p]||"").split(":");
-      h+='<tr'+(p===0?' class="ds"':"")+">"+(p===0?'<td class="dn" rowspan="'+S.pairs+'"><div>'+DK[d][0]+" - "+DK[d][1]+"</div></td>":"")+'<td class="tm">'+(tm.length>1?tm[0]+" <sup>"+tm[1]+"</sup>":esc(PT[p]||String(p+1)))+"</td>";
+      h+='<tr'+(p===0?' class="ds"':"")+">"+(p===0?'<td class="dn" rowspan="'+lim+'"><div>'+DK[d][0]+" - "+DK[d][1]+"</div></td>":"")+'<td class="tm">'+(tm.length>1?tm[0]+" <sup>"+tm[1]+"</sup>":esc(PT[p]||String(p+1)))+"</td>";
       gl.forEach(function(g){
         var it=cell[g+"|"+d+"|"+p],a='data-g="'+esc(g)+'" data-d="'+d+'" data-p="'+(p+1)+'"';
         if(it){var ei=it.ei;
@@ -984,7 +987,7 @@ function xjTch(n){
 }
 async function makeXlsxFancy(mode){
   var wb=new ExcelJS.Workbook();wb.creator="Конструктор расписания";
-  var P=xjPeriod(),SZ=16,GW=50,CPL=34,PAIRS=S.pairs,DAYS=S.days;
+  var P=xjPeriod(),SZ=16,GW=50,CPL=34,DAYS=S.days;
   var thin={style:"thin"},med={style:"medium"};
   var cell={},have={};
   S.entries.forEach(function(e){have[e.g]=1;slots(e).forEach(function(x){cell[e.g+"|"+x.d+"|"+(x.p-1)]={e:e,t:x.t,r:x.r}})});
@@ -1025,11 +1028,12 @@ async function makeXlsxFancy(mode){
     var b2=ws.getCell(2,2);b2.value="время";b2.font=fnt(12,{bold:true});b2.alignment=al();b2.border={left:thin,right:med,top:med,bottom:med};
     gl.forEach(function(g,i){var c=ws.getCell(2,3+i);c.value=g;c.font=fnt(18,{bold:true});c.alignment=al();c.fill=white;c.border={left:med,right:med,top:med,bottom:med}});
 
-    /* дни */
+    /* дни: суббота содержит только пять пар */
+    var rowBase=3;
     for(var d=0;d<DAYS;d++){
-      var base=3+d*(PAIRS+1);
-      for(var p=0;p<PAIRS;p++){
-        var r=base+p,first=p===0,lastp=p===PAIRS-1,maxL=1;
+      var nP=dayPairLimit(d),base=rowBase;
+      for(var p=0;p<nP;p++){
+        var r=base+p,first=p===0,lastp=p===nP-1,maxL=1;
         var bd=function(){return{left:med,right:med,top:first?med:thin,bottom:lastp?med:thin}};
         /* день недели (одна объединённая ячейка на весь день) */
         var ca=ws.getCell(r,1);
@@ -1063,9 +1067,9 @@ async function makeXlsxFancy(mode){
         });
         ws.getRow(r).height=Math.max(50,maxL*21+10);
       }
-      ws.mergeCells(base,1,base+PAIRS-1,1);
+      ws.mergeCells(base,1,base+nP-1,1);
       /* чёрная разделительная полоса между днями */
-      var sr=base+PAIRS;ws.getRow(sr).height=4;
+      var sr=base+nP;ws.getRow(sr).height=4;rowBase=sr+1;
       for(var c2=1;c2<=last;c2++){var sc=ws.getCell(sr,c2);sc.fill=black}
       if(d%2===1&&d<DAYS-1){try{ws.getRow(sr).addPageBreak()}catch(e){}}/* печать по два дня на страницу */
     }

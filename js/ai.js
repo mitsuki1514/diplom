@@ -214,3 +214,4 @@
   el("aiSend").onclick=ask;
   el("aiPrompt").addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();ask()}});
 })();
+ 

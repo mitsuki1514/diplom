@@ -409,8 +409,7 @@ function moveTSlot(tn,sd,sp,dd,dp,sb){
   var placed=[],gl=[],err="";
   a.forEach(function(x){placed.push(mkSlotEntry(x,dd,dp));if(gl.indexOf(x.g)<0)gl.push(x.g)});
   b.forEach(function(x){placed.push(mkSlotEntry(x,sd,sp));if(gl.indexOf(x.g)<0)gl.push(x.g)});
-  var tr=REF.t.filter(function(x){return x.n===tn})[0];
-  if(tr&&tr.nd&&tr.nd.indexOf(dd)>=0)err=tn+": "+DN[dd]+" — выходной день преподавателя.";
+  /* ручной перенос может выходить за выбранные дни преподавателя */
   if(!err){err=dayLimitErr(W.concat(placed),gl,[sd,dd])}
   var bak=S.entries;
   if(!err){S.entries=W;

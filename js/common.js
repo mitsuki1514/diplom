@@ -68,10 +68,16 @@ S.pairs=8;
 function dayPairLimit(d){return S.pairs}
 function satSequenceOk(g,d,extra,pool){
   if(DN[d]!=="Сб")return true;
-  var have=Object.create(null),last=0,src=pool||S.entries;
-  src.forEach(function(e){if(e.g!==g||e.day!==d)return;slots(e).forEach(function(x){have[x.p]=1;if(x.p>last)last=x.p})});
-  (extra||[]).forEach(function(p){p=Number(p);if(p>0){have[p]=1;if(p>last)last=p}});
-  for(var p=1;p<=last;p++)if(!have[p])return false;
+  var have=Object.create(null),src=pool||S.entries,add=[];
+  src.forEach(function(e){if(e.g!==g||e.day!==d)return;slots(e).forEach(function(x){have[x.p]=1})});
+  (extra||[]).forEach(function(p){p=Number(p);if(p>0&&add.indexOf(p)<0)add.push(p)});
+  if(!add.length)return true;
+  var next=1;while(have[next])next++;
+  add.sort(function(a,b){return a-b});
+  /* Разрешаем постепенно закрывать старые пропуски перед поздними парами,
+     но новые пары можно добавлять только начиная с первого свободного номера. */
+  if(add[0]!==next)return false;
+  for(var i=0;i<add.length;i++)if(add[i]!==next+i)return false;
   return true;
 }
 /* запись в localStorage откладывается (несколько правок подряд = одна запись); при закрытии вкладки сбрасывается сразу */

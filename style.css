@@ -152,6 +152,11 @@ td .c.cf,.xl td .c.cf{background:#ffd9cc!important;outline:2px solid #d9480f;out
 /* блок «Добавить в справочник» на вкладке «Расписание» */
 #addNew>summary{cursor:pointer;font-weight:600;font-size:15px}
 #addNew[open]>summary{margin-bottom:6px}
+.rename-row{display:grid;grid-template-columns:minmax(130px,.8fr) minmax(220px,2fr) minmax(210px,1.5fr) auto;gap:10px;align-items:end}
+.rename-row>label.f{min-width:0}
+.rename-row select,.rename-row input[type=text]{width:100%;min-width:0}
+@media(max-width:760px){.rename-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.rename-row{grid-template-columns:minmax(0,1fr)}}
 
 /* блоки, раньше собиравшиеся скриптами */
 #lastimp{margin-top:10px}

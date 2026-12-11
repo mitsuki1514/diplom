@@ -191,9 +191,37 @@
     if(!x||typeof x!=="object")throw new Error("Пустой ответ модели.");
     return x;
   }
+  /* БЫСТРОЕ ПЕРЕИМЕНОВАНИЕ БЕЗ МОДЕЛИ: «Переименуй преподавателя X в Y» (а также предмет / группу). Запись ищется в справочнике по названию, модель 2B не нужна. */
+  function nz(x){return String(x||"").toLocaleLowerCase("ru-RU").replace(/ё/g,"е").replace(/[\s.]+/g,"")}
+  function qTrim(x){return String(x||"").replace(/^[\s"«“„'`]+/,"").replace(/[\s"»”“'`;,]+$/,"")}
+  function quickRename(q){
+    var Q="\"«“„'",E="\"»”“'",kind="",from="",to="",m;
+    m=new RegExp("переимен[а-яё]*\\s+(?:(преподавател[а-яё]*|предмет[а-яё]*|дисциплин[а-яё]*|групп[а-яё]*)\\s+)?["+Q+"]([^"+E+"]+)["+E+"]\\s+(?:в|на)\\s+["+Q+"]?([^"+E+"]+?)["+E+"]?\\s*$","i").exec(q);
+    if(!m)m=/переимен[а-яё]*\s+(?:(преподавател[а-яё]*|предмет[а-яё]*|дисциплин[а-яё]*|групп[а-яё]*)\s+)?(.+?)\s+(?:в|на)\s+(.+?)\s*$/i.exec(q);
+    if(!m)return null;
+    kind=m[1]?(/^преп/i.test(m[1])?"t":/^групп/i.test(m[1])?"g":"s"):"";from=qTrim(m[2]);to=qTrim(m[3]);
+    if(!from||!to)return null;
+    var nf=nz(from);
+    function pick(list,get){/* точное совпадение, иначе начало названия, иначе вхождение */
+      var ex=list.filter(function(x){return get(x).some(function(v){return nz(v)===nf})});if(ex.length)return ex;
+      var st=list.filter(function(x){return get(x).some(function(v){return nz(v).indexOf(nf)===0})});if(st.length)return st;
+      return nf.length>=4?list.filter(function(x){return get(x).some(function(v){return nz(v).indexOf(nf)>=0})}):[];
+    }
+    var found=[];
+    if(!kind||kind==="t")pick(REF.t,function(t){return[t.n,t.f]}).forEach(function(t){found.push({k:"t",v:t.n})});
+    if(!kind||kind==="s")pick(subjAll(),function(x){return[x]}).forEach(function(x){found.push({k:"s",v:x})});
+    if(!kind||kind==="g")pick(GR.slice(),function(x){return[x]}).forEach(function(x){found.push({k:"g",v:x})});
+    var RU={t:"преподаватель",s:"предмет",g:"группа"};
+    if(!found.length)return{error:"В справочнике не найдено: «"+from+"». Проверь название."};
+    if(found.length>1)return{error:"Найдено несколько записей: "+found.slice(0,6).map(function(x){return RU[x.k]+" «"+x.v+"»"}).join("; ")+(found.length>6?"…":"")+". Укажи точное название."};
+    var f=found[0],plan=validateAction({type:f.k==="t"?"rename_teacher":f.k==="g"?"rename_group":"rename_subject",from:f.v,to:to});
+    return plan.error?{error:plan.error}:{plan:plan};
+  }
   function ask(){
     var input=el("aiPrompt"),question=String(input.value||"").trim();if(!question||busy)return;
     if(pending){msg("assistant","Сначала примени или отклони текущее предложение.");return}
+    var qr=quickRename(question);
+    if(qr){input.value="";msg("user",question);if(qr.error)msg("assistant",qr.error);else showPlan(qr.plan,"");return}
     if(!ready){connect().then(function(ok){if(ok)ask()});return}
     var context=makeContext(question);if(context.error){msg("assistant",context.error);return}
     input.value="";msg("user",question);busy=true;el("aiSend").disabled=true;status("Модель готовит предложение…");

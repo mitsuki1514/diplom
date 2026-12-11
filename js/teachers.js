@@ -718,9 +718,9 @@ function renderT(){
   $("es2").innerHTML=PALL?'<span class="mu">—</span>':$("es").innerHTML;
   Array.prototype.forEach.call($("es2").querySelectorAll("input"),function(c,i){c.checked=$("es").querySelectorAll("input")[i]?$("es").querySelectorAll("input")[i].checked:false});
   var d=$("ed").value,sps=PALL?[]:esSel(),h="";
-  var spOk=function(t){return!sps.length||sps.some(function(x){return t.sp.indexOf(x)>=0})};
+  var spOk=function(t){return PALL||PALLSBJ||!sps.length||sps.some(function(x){return t.sp.indexOf(x)>=0})};
   var lst=REF.t.filter(function(t){
-    if(!PALL&&(t.d||"")!==d)return false;
+    if(!PALL&&!PALLSBJ&&(t.d||"")!==d)return false;
     return spOk(t)||t.n===SELN;
   });
   if(!TNEW&&!lst.some(function(t){return t.n===SELN}))SELN="";
@@ -732,7 +732,7 @@ function renderT(){
     $("tdel").hidden=!(ct&&!TNEW&&tmHas(ct.n));$("tposw").style.display=TNEW?"none":"";$("tpos").disabled=!ct;if(document.activeElement!==$("tpos"))$("tpos").value=ct&&ct.pos?ct.pos:""})();["tclr2","tera","tadd"].forEach(function(id){$(id).disabled=TNEW});
   var dopt=function(v){return REF.d.map(function(x){return'<option value="'+esc(x.id)+'"'+(x.id===v?" selected":"")+">"+esc(x.id)+"</option>"}).join("")};
   REF.t.forEach(function(t,i){
-    if((!PALL&&(t.d||"")!==d)||t.n!==SELN){return}
+    if((!PALL&&!PALLSBJ&&(t.d||"")!==d)||t.n!==SELN){return}
     h+='<div class="tr" data-i="'+i+'" data-n="'+esc(t.n)+'">'+tgChips(t)
      +''
      +'<div class="row" style="margin:0 0 6px"><div class="f" style="max-width:100%;flex-basis:100%"><span style="font-size:13px;color:var(--mu)">Предметы</span></div></div>'+"<div>"+t.s.map(function(x,j){var ag=tgAssigned(t,x);return'<span class="chip'+(x===tgCur(t)?" on":"")+((t.ty&&t.ty[x])?" ok":"")+'" data-tg="sel" data-s="'+esc(x)+'" title="Нажми, чтобы выбрать предмет и закрепить за ним группы. Лекции / практики / лабораторные — ниже, в блоке «Предмет». Двойной клик по группе — занятия только для неё">'+esc(x)+(ag.length?' <em title="Закреплён за группами: '+esc(ag.join(", "))+'">· гр.: '+ag.length+'</em>':"")+'<b data-a="rs" data-j="'+j+'" title="Убрать">×</b></span>'}).join("")+"</div>"+'</div>';

@@ -103,7 +103,7 @@
 <div class="row noprint u15"><div class="u21">Преподаватель<div class="row u19"><select id="tselp"></select><select id="tsel"></select></div></div><label class="f" id="tposw">Должность<input type="text" id="tpos" size="24" maxlength="80" placeholder="Из файла «штат»" list="tposl" autocomplete="off" readonly></label><datalist id="tposl"></datalist><div class="row u18" id="tnw" style="display:none" hidden><label class="f">Новый преподаватель<input type="text" id="tnn" size="22" placeholder="Фамилия И.О. или полное ФИО"></label>
 <label class="f">Должность<input type="text" id="tnp" size="24" maxlength="80" placeholder="Должность" list="tposl" autocomplete="off"></label><button id="tna" type="button">+ Преподаватель</button><button class="g" id="tnx" type="button">Отмена</button></div><span class="u25" id="dsw0"></span><button class="g" id="tdel" type="button" hidden>Удалить преподавателя</button></div>
 <div class="row u15"><label class="f" title="Выбери предмет в списке — он сразу добавится выбранному преподавателю. Убрать предмет у преподавателя — крестик на метке ниже.">Предмет<select id="ps"></select></label><label class="f">Кредитов за семестр<input class="u22" type="number" id="pc" min="0" max="30" step="0.5" disabled></label>
-<label class="f">Макс. пар в день<input class="u22" type="number" id="pm" min="1" max="8" step="1" placeholder="2" disabled title="Сколько пар этого предмета можно ставить подряд в один день. Пусто — обычное ограничение (2)."></label><label class="u14"><input type="checkbox" id="pall"> Все предметы</label></div>
+<label class="f">Макс. пар в день<input class="u22" type="number" id="pm" min="1" max="8" step="1" placeholder="2" disabled title="Сколько пар этого предмета можно ставить подряд в один день. Пусто — обычное ограничение (2)."></label><label class="u14"><input type="checkbox" id="pall"> Все предметы и преподаватели</label></div>
 <div hidden><button class="g" id="pas" type="button" title="Добавить выбранный предмет в список предметов преподавателя">Добавить предмет</button><button class="g" id="pd" type="button">Удалить предмет</button></div>
 <div id="tl"></div>
 <div id="pSub">
@@ -142,7 +142,7 @@ window.addEventListener("error",function(e){
 <script src="js/groups.js?v=20261209b"></script>
 <script src="js/subjects.js?v=20261211c"></script>
 <script src="js/teachers.js?v=20261211d"></script>
-<script src="js/schedule.js?v=20261212j"></script>
+<script src="js/schedule.js?v=20261212k"></script>
 <script src="js/files.js?v=20261209j"></script>
 <script src="js/staff.js?v=20261206c"></script>
 <script src="js/lastimp.js?v=20261206c"></script>

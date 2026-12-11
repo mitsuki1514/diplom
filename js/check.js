@@ -89,7 +89,7 @@ function checkShow(){
   var V=checkSchedule();
   if(window.console&&console.table)console.table(V);
   if(!S.entries.length){askAlert("Расписание пусто — проверять нечего.");return V}
-  if(!V.length){askAlert("Нарушений не найдено ✓\\nПроверено занятий: "+S.entries.length+".");return V}
+  if(!V.length){askAlert("Нарушений не найдено ✓\nПроверено занятий: "+S.entries.length+".");return V}
   var by={};V.forEach(function(v){(by[v.type]=by[v.type]||[]).push(v.msg)});
   showCheckResults(by,V.length);return V;
 }

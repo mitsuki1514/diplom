@@ -2,7 +2,7 @@
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Конструктор расписания (общие преподаватели)</title>
-<link rel="stylesheet" href="style.css?v=20261211a">
+<link rel="stylesheet" href="style.css?v=20261211b">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head><body><main>
 <h1>Конструктор расписания</h1>
@@ -77,8 +77,7 @@
 <div class="row u15"><label class="f">Группы<select id="gdn"></select></label><label class="f"><select id="gdx"></select></label><button class="g" id="gdall" type="button" title="Выбрать все группы кафедры (если кафедра не выбрана — все группы)">Выбрать все</button><button class="g" id="gdnone" type="button">Снять все</button><div class="u21"><span>Дни</span><div id="gdsw"></div></div></div>
 <div class="u10" id="gdch"></div>
 <div class="u10" id="gdas"></div>
-<div class="row" style="border-top:1px solid var(--bd);padding-top:10px;margin-top:8px"><label class="f">Переименовать<select id="anrt"><option value="subject">Предмет</option><option value="teacher">Преподавателя</option><option value="group">Группу</option></select></label><label class="f">Текущая запись<select id="anro"></select></label><label class="f">Новое название<input type="text" id="anrn" size="28" placeholder="Новое название"></label><button class="g" id="anra" type="button">Переименовать</button></div>
-<div id="anMsg" class="mu"></div>
+
 <div hidden>
 <div class="row"><label class="f">Кафедра<select id="ed"></select></label>
 <div class="row u18" id="dnw" style="display:none" hidden><label class="f">Новая кафедра<input type="text" id="edn" size="30" placeholder="Название кафедры"></label><button id="eda" type="button">+ Добавить</button><button class="g" id="edx" type="button">Отмена</button></div></div>
@@ -94,6 +93,14 @@
 <div hidden><button id="gsv" type="button">Сохранить группы в файл</button><button class="g" id="gld" type="button">Загрузить из файла</button><button class="g" id="gdl" type="button">Скачать копию</button><input type="file" id="gfi" accept=".xlsx,.xls" hidden></div>
 
 </div>
+<div class="card noprint" id="renameCard"><h2>Переименование в справочнике</h2>
+<div class="rename-row">
+<label class="f">Тип записи<select id="anrt"><option value="subject">Предмет</option><option value="teacher">Преподавателя</option><option value="group">Группу</option></select></label>
+<label class="f">Текущая запись<select id="anro"></select></label>
+<label class="f">Новое название<input type="text" id="anrn" size="28" placeholder="Новое название"></label>
+<button class="g" id="anra" type="button">Переименовать</button>
+</div>
+<div id="anMsg" class="mu"></div></div>
 </div>
 
 <div id="tabR" hidden>

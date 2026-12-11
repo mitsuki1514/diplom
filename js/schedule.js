@@ -615,8 +615,8 @@ $("rebuild").onclick=async function(){
   var list=REF.t.filter(function(t){return t.s&&t.s.length});
   if(!list.length){w.textContent="На вкладке «Для преподавателей» нет предметов для перестройки.";return}
   var pairs=[];
-  list.forEach(function(t){tchPlan(t).items.forEach(function(it){pairs.push(t.n+"\\u0001"+it.s)})});
-  var hasEntries=S.entries.some(function(e){return pairs.indexOf(e.tc+"\\u0001"+e.s)>=0});
+  list.forEach(function(t){tchPlan(t).items.forEach(function(it){pairs.push(t.n+"\u0001"+it.s)})});
+  var hasEntries=S.entries.some(function(e){return pairs.indexOf(e.tc+"\u0001"+e.s)>=0});
   if(!hasEntries){w.textContent="В расписании нет занятий из нагрузки преподавателей для перестройки.";return}
   if(!(await askConfirm("Перестроить расписание по текущей нагрузке преподавателей? Все существующие пары этих предметов и преподавателей будут удалены и распределены заново: сначала суббота, пары 1–5, затем остальные дни. Субботние пары 6–8 будут использоваться, если в другие дни не хватает места.")))return;
   var r,oldSFON=SFON;
@@ -626,7 +626,7 @@ $("rebuild").onclick=async function(){
   if(r.tries>1)out.push("Расстановка повторена с другим подбором времени: попыток "+r.tries+".");
   if(r.forced&&r.forced.length)out.push("Поставлено с нарушением ограничений: "+r.forced.length+".");
   if(r.bad.length)out.push("Не поместилось: "+r.bad.length+" (подробности в окне).");
-  w.textContent=out.join("\\n");missAppend(w,r.missList);
+  w.textContent=out.join("\n");missAppend(w,r.missList);
 };
 $("clr").onclick=async function(){
   if(SF.s||SF.t){

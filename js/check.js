@@ -64,6 +64,6 @@ function checkShow(){
     if(by[t].length>3)txt+="  …и ещё "+(by[t].length-3)+"\n";
   });
   txt+="\nПолный список — в консоли браузера (F12): checkSchedule()";
-  askAlert(txt);return V;
+  askAlert(txt,"long");return V;
 }
 document.getElementById("chk").onclick=checkShow;/* кнопка — в index.html */

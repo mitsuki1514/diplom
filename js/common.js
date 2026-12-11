@@ -64,8 +64,16 @@ var S={entries:[],view:"",days:6,pairs:8},MAXD=2;
 try{var r=localStorage.getItem("sched4b");if(r)S=JSON.parse(r)}catch(e){}
 S.days=6;
 S.pairs=8;
-/* В обычные дни доступно 8 пар, в субботу — 5. */
-function dayPairLimit(d){return DN[d]==="Сб"?5:S.pairs}
+/* В каждый день доступно 8 пар. В субботу занятия группы идут подряд с первой пары: 6–8-я используются только после заполнения предыдущих. */
+function dayPairLimit(d){return S.pairs}
+function satSequenceOk(g,d,extra,pool){
+  if(DN[d]!=="Сб")return true;
+  var have=Object.create(null),last=0,src=pool||S.entries;
+  src.forEach(function(e){if(e.g!==g||e.day!==d)return;slots(e).forEach(function(x){have[x.p]=1;if(x.p>last)last=x.p})});
+  (extra||[]).forEach(function(p){p=Number(p);if(p>0){have[p]=1;if(p>last)last=p}});
+  for(var p=1;p<=last;p++)if(!have[p])return false;
+  return true;
+}
 /* запись в localStorage откладывается (несколько правок подряд = одна запись); при закрытии вкладки сбрасывается сразу */
 var _svT=0,_rst=0;
 function saveNow(){clearTimeout(_svT);_svT=0;try{localStorage.setItem("sched4b",JSON.stringify(S))}catch(e){}}

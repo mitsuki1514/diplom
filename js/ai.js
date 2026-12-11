@@ -3,6 +3,7 @@
   "use strict";
   var MODEL="qwen3.5:2b",API="http://localhost:11434",MAX_ENTRIES=50;
   var ready=false,busy=false,pending=null,turns=[];
+  if(window.console)console.log("[ИИ-помощник] ai.js v3 загружен");
   var el=function(id){return document.getElementById(id)};
   var systemPrompt=[
     "Ты помощник конструктора расписания Института. Отвечай по-русски и используй только переданные данные.",
@@ -73,7 +74,7 @@
     return fetchJson("/api/tags",null,8000).then(function(data){
       var models=data.models||[],found=models.some(function(m){return m.name===MODEL||m.name===MODEL+":latest"});
       if(!found){ready=false;status("Ollama доступна, но модель "+MODEL+" не установлена. Выполни: ollama pull "+MODEL,"bad");return false}
-      ready=true;status("Подключено · "+MODEL+" · локально","ok");return true;
+      ready=true;status("Подключено · "+MODEL+" · локально · ai.js v3","ok");return true;
     }).catch(function(){ready=false;status("Нет соединения. Запусти Ollama и проверь настройку OLLAMA_ORIGINS ниже.","bad");return false});
   }
   function dayIndex(s){return typeof s==="number"?s:DN.indexOf(String(s||""))}
@@ -233,7 +234,7 @@
       var reply=parseReply(content),answer=String(reply.reply||"");
       turns.push({role:"user",content:question},{role:"assistant",content:content});if(turns.length>8)turns=turns.slice(-8);
       if(reply.action){var plan=validateAction(reply.action);if(plan.error){msg("assistant",(answer?answer+"\n\n":"")+plan.error)}else showPlan(plan,answer)}else msg("assistant",answer||"Нужно уточнить запрос: укажи конкретную группу, предмет или преподавателя.");
-      status("Подключено · "+MODEL+" · локально","ok");
+      status("Подключено · "+MODEL+" · локально · ai.js v3","ok");
     }).catch(function(e){var m=e&&e.name==="AbortError"?"Ответ занял слишком много времени. На этом компьютере попробуй запросить одно простое изменение.":(e.message||"Ошибка запроса к Ollama.");msg("assistant",m+"\nПроверь, что Ollama запущена и разрешён источник страницы в OLLAMA_ORIGINS.");status("Ошибка запроса к локальной модели","bad");ready=false;
     }).finally(function(){busy=false;el("aiSend").disabled=false;input.focus()});
   }

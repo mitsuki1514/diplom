@@ -1,9 +1,9 @@
 /* ИИ-ПОМОЩНИК: Gemini API (Google), ограниченный контекст, предложения с ручным подтверждением. */
 (function(){
   "use strict";
-  var MODEL="gemini-3.8-flash",API="https://generativelanguage.googleapis.com/v1beta",KEY_STORE="ai_gemini_key",MAX_ENTRIES=50;
+  var MODEL="gemini-3.8-flash",API="https://generativelanguage.googleapis.com/v1beta",KEY_STORE="ai_gemini_key",MAX_ENTRIES=400;
   var ready=false,busy=false,pending=null,turns=[];
-  if(window.console)console.log("[ИИ-помощник] ai.js v4 (Gemini) загружен");
+  if(window.console)console.log("[ИИ-помощник] ai.js v5 (Gemini) загружен");
   var el=function(id){return document.getElementById(id)};
   function getKey(){try{return String(localStorage.getItem(KEY_STORE)||"").trim()}catch(e){return ""}}
   function setKey(k){try{if(k)localStorage.setItem(KEY_STORE,k);else localStorage.removeItem(KEY_STORE);return true}catch(e){return false}}
@@ -85,7 +85,7 @@
     if(!getKey()){ready=false;status("Введи API-ключ Gemini и нажми «Проверить Gemini».","bad");return Promise.resolve(false)}
     status("Проверяю ключ Gemini…");
     return fetchJson("/models/"+MODEL,null,10000).then(function(){
-      ready=true;status("Подключено · "+MODEL+" · Gemini API · ai.js v4","ok");return true;
+      ready=true;status("Подключено · "+MODEL+" · Gemini API · ai.js v5","ok");return true;
     }).catch(function(e){ready=false;status(e&&e.name==="AbortError"?"Нет ответа от Gemini. Проверь интернет.":(e.message||"Не удалось проверить ключ."),"bad");return false});
   }
   function dayIndex(s){return typeof s==="number"?s:DN.indexOf(String(s||""))}
@@ -237,17 +237,18 @@
     if(!getKey()){msg("assistant","Сначала введи API-ключ Gemini в поле выше и нажми «Проверить Gemini».");return}
     var context=makeContext(question);if(context.error){msg("assistant",context.error);return}
     input.value="";msg("user",question);busy=true;el("aiSend").disabled=true;status("Модель готовит предложение…");
+    var t0=Date.now(),tick=setInterval(function(){status("Модель готовит предложение… "+Math.round((Date.now()-t0)/1000)+" с")},1000);
     var contents=[];
     turns.slice(-2).forEach(function(t){contents.push({role:t.role==="assistant"?"model":"user",parts:[{text:t.content}]})});
     var userPayload={request:question,current_data:context};contents.push({role:"user",parts:[{text:JSON.stringify(userPayload)}]});
     var body={systemInstruction:{parts:[{text:systemPrompt}]},contents:contents,generationConfig:{maxOutputTokens:4096,responseMimeType:"application/json",thinkingConfig:{thinkingLevel:"low"}}};
     var path="/models/"+MODEL+":generateContent";
-    fetchJson(path,body,60000).catch(function(e){
+    fetchJson(path,body,120000).catch(function(e){
       /* если модель не поддерживает выбранный уровень размышлений — повторяем без него */
-      if(e&&e.status===400&&/thinking/i.test(e.message||"")){delete body.generationConfig.thinkingConfig;return fetchJson(path,body,60000)}
+      if(e&&e.status===400&&/thinking/i.test(e.message||"")){delete body.generationConfig.thinkingConfig;return fetchJson(path,body,120000)}
       throw e;
     }).then(function(data){
-      if(window.console)console.log("[ИИ-помощник v4] ответ Gemini:",data);
+      if(window.console)console.log("[ИИ-помощник v5] ответ Gemini за "+Math.round((Date.now()-t0)/1000)+" с:",data);
       var cand=data&&data.candidates&&data.candidates[0],parts=cand&&cand.content&&cand.content.parts||[];
       var content=parts.filter(function(x){return x&&!x.thought&&typeof x.text==="string"}).map(function(x){return x.text}).join("");
       if(!content){
@@ -257,9 +258,9 @@
       var reply=parseReply(content),answer=String(reply.reply||"");
       turns.push({role:"user",content:question},{role:"assistant",content:content});if(turns.length>8)turns=turns.slice(-8);
       if(reply.action){var plan=validateAction(reply.action);if(plan.error){msg("assistant",(answer?answer+"\n\n":"")+plan.error)}else showPlan(plan,answer)}else msg("assistant",answer||"Нужно уточнить запрос: укажи конкретную группу, предмет или преподавателя.");
-      status("Подключено · "+MODEL+" · Gemini API · ai.js v4","ok");
-    }).catch(function(e){var m=e&&e.name==="AbortError"?"Ответ занял слишком много времени. Попробуй запросить одно простое изменение.":(e.message||"Ошибка запроса к Gemini.");msg("assistant",m+"\nПроверь API-ключ и подключение к интернету.");status("Ошибка запроса к Gemini","bad");
-    }).finally(function(){busy=false;el("aiSend").disabled=false;input.focus()});
+      status("Подключено · "+MODEL+" · Gemini API · ai.js v5","ok");
+    }).catch(function(e){var m=e&&e.name==="AbortError"?"Gemini не ответил за 2 минуты. Повтори запрос; если повторится — открой F12 → Network и посмотри статус запроса generateContent.":(e.message||"Ошибка запроса к Gemini.");msg("assistant",m+"\nПроверь API-ключ и подключение к интернету.");status("Ошибка запроса к Gemini","bad");
+    }).finally(function(){clearInterval(tick);busy=false;el("aiSend").disabled=false;input.focus()});
   }
   (function(){var inp=el("aiKey");if(inp&&getKey()){inp.value=getKey();status("Ключ сохранён в этом браузере. Нажми «Проверить Gemini».")}})();
   el("aiConnect").onclick=function(){connect()};

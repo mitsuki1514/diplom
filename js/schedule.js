@@ -610,6 +610,24 @@ $("add").onclick=function(){
   if(!out.length&&!r.cnt&&!r.fixed&&!r.missList.length)out.push("Нечего ставить: у преподавателей нет предметов с заданными занятиями.");
   w.textContent=out.join("\n");missAppend(w,r.missList);
 };
+$("rebuild").onclick=async function(){
+  var w=$("warn");w.style.whiteSpace="pre-line";w.textContent="";
+  var list=REF.t.filter(function(t){return t.s&&t.s.length});
+  if(!list.length){w.textContent="На вкладке «Для преподавателей» нет предметов для перестройки.";return}
+  var pairs=[];
+  list.forEach(function(t){tchPlan(t).items.forEach(function(it){pairs.push(t.n+"\\u0001"+it.s)})});
+  var hasEntries=S.entries.some(function(e){return pairs.indexOf(e.tc+"\\u0001"+e.s)>=0});
+  if(!hasEntries){w.textContent="В расписании нет занятий из нагрузки преподавателей для перестройки.";return}
+  if(!(await askConfirm("Перестроить расписание по текущей нагрузке преподавателей? Все существующие пары этих предметов и преподавателей будут удалены и распределены заново: сначала суббота, пары 1–5, затем остальные дни. Субботние пары 6–8 будут использоваться, если в другие дни не хватает места.")))return;
+  var r,oldSFON=SFON;
+  SFON=false;
+  try{r=tchRebuild(list)}catch(e){w.textContent="Не удалось перестроить расписание: "+(e&&e.message||"ошибка");return}finally{SFON=oldSFON}
+  var out=["Расписание перестроено по текущей нагрузке преподавателей."];
+  if(r.tries>1)out.push("Расстановка повторена с другим подбором времени: попыток "+r.tries+".");
+  if(r.forced&&r.forced.length)out.push("Поставлено с нарушением ограничений: "+r.forced.length+".");
+  if(r.bad.length)out.push("Не поместилось: "+r.bad.length+" (подробности в окне).");
+  w.textContent=out.join("\\n");missAppend(w,r.missList);
+};
 $("clr").onclick=async function(){
   if(SF.s||SF.t){
     var what=(SF.s?"по предмету «"+SF.s+"»":"")+(SF.s&&SF.t?" у ":"")+(SF.t?"преподавателя «"+SF.t+"»":"");

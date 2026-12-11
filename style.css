@@ -163,7 +163,7 @@ td .c.cf,.xl td .c.cf{background:#ffd9cc!important;outline:2px solid #d9480f;out
 body.busy,body.busy *{cursor:progress!important}/* идёт переключение полугодия */
 
 /* окно «Не попало в импорт» */
-.modal-bx.unm{max-width:760px;max-height:85vh;overflow:auto}
+.modal-bx.unm,.modal-bx.long{max-width:760px;max-height:85vh;overflow:auto}
 .unm .uh{font-weight:600;margin:10px 0 4px}
 .unm .ur{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--bd)}
 .unm .ux{flex:1 1 220px;min-width:160px}

@@ -67,6 +67,14 @@
 </div>
 </div>
 <div id="tabK" hidden>
+<div class="card noprint" id="renameCard"><h2>Переименование в справочнике</h2>
+<div class="rename-row">
+<label class="f">Тип записи<select id="anrt"><option value="subject">Предмет</option><option value="teacher">Преподавателя</option><option value="group">Группу</option></select></label>
+<label class="f">Текущая запись<select id="anro"></select></label>
+<label class="f">Новое название<input type="text" id="anrn" size="28" placeholder="Новое название"></label>
+<button class="g" id="anra" type="button">Переименовать</button>
+</div>
+<div id="anMsg" class="mu"></div></div>
 <div class="card noprint" id="addNew"><h2>Добавить в справочник</h2>
 <div class="row u3"><label class="f">Кафедра (нужна для специальности, предмета и преподавателя)<select id="and"></select></label><label class="f">Новая кафедра<input type="text" id="andn" size="30" placeholder="Название кафедры"></label><button id="anda" type="button">+ Кафедра</button></div>
 <div class="row"><label class="f">Специальность группы<select id="ans"></select></label><label class="f">Для подгруппы или дубля — исходная группа<select id="ang"></select></label><label class="f">Новая группа или подгруппа<input type="text" id="angn" size="14" placeholder="51, 21К, к, вв или имя (Иванов)"></label><button id="anga" type="button">+ Группа</button><button class="g" id="anma" type="button" title="Создаёт ту же группу на следующем курсе (БАУ-11ВВ(Шәмкен) → БАУ-21ВВ(Шәмкен)) и наследует расписание, преподавателей и закрепления от основной группы этого курса (БАУ-21ВВ, а если её нет — БАУ-21)">Перенос на следующий курс</button><label class="mu u11"><input type="checkbox" id="anmx" checked> убрать исходную</label><span class="mu u11" id="anmt"></span></div>
@@ -93,14 +101,7 @@
 <div hidden><button id="gsv" type="button">Сохранить группы в файл</button><button class="g" id="gld" type="button">Загрузить из файла</button><button class="g" id="gdl" type="button">Скачать копию</button><input type="file" id="gfi" accept=".xlsx,.xls" hidden></div>
 
 </div>
-<div class="card noprint" id="renameCard"><h2>Переименование в справочнике</h2>
-<div class="rename-row">
-<label class="f">Тип записи<select id="anrt"><option value="subject">Предмет</option><option value="teacher">Преподавателя</option><option value="group">Группу</option></select></label>
-<label class="f">Текущая запись<select id="anro"></select></label>
-<label class="f">Новое название<input type="text" id="anrn" size="28" placeholder="Новое название"></label>
-<button class="g" id="anra" type="button">Переименовать</button>
-</div>
-<div id="anMsg" class="mu"></div></div>
+
 </div>
 
 <div id="tabR" hidden>

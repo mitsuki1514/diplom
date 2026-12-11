@@ -1366,6 +1366,13 @@ function rpWhy(U,TCM){
     if(Object.keys(dayOcc(e.g,e.day)).length>dayPairLimit(e.day))w.push("лимит пар в день")
   });
   if(U.some(function(e){return subjDayN(e.g,e.s,e.day)>maxDay(e.s,e.tc)}))w.push("лимит пар в день");
+  /* восстановление конфликтов не должно оставлять дырки между субботними парами группы */
+  var satDay=DN.indexOf("Сб"),satGroups=Object.create(null);
+  U.forEach(function(e){
+    if(satGroups[e.g])return;
+    satGroups[e.g]=1;
+    if(satDay>=0&&!satSequenceOk(e.g,satDay,[],S.entries))w.push("пропуск пары в субботу");
+  });
   return w;
 }
 function rpBad(U,TCM){return rpWhy(U,TCM).length>0}
@@ -1374,6 +1381,8 @@ function rpUndo(mark){while(_RJ.length>mark){var j=_RJ.pop();j.U.forEach(functio
 /* можно ли поставить пару U в (день d, начало st) без нарушений; S.entries не должен содержать саму U */
 function rpCan(U,d,st,tot){
   var e0=U[0];
+  /* при восстановлении конфликтов нельзя вытеснять пару из более приоритетной фазы */
+  if(PLACEMENT_PHASE>=0&&placementTier(d,st,tot)>placementTier(e0.day,e0.start,tot))return false;
   if(rpNd(e0.tc).indexOf(d)>=0||st+tot-1>dayPairLimit(d))return false;
   var old=RELAX;RELAX=0;
   try{

@@ -753,9 +753,7 @@ function moveSlot(sd,sp,dd,dp,mg){
   });
   if(!placed.length)return;
   var err="";
-  /* выходные дни преподавателей */
-  placed.forEach(function(ne){if(err)return;var tr=REF.t.filter(function(x){return x.n===ne.tc})[0];
-    if(tr&&tr.nd&&tr.nd.indexOf(ne.day)>=0)err=ne.tc+": "+DN[ne.day]+" — выходной день преподавателя."});
+  /* ручной перенос может менять выбранные у преподавателя дни; остальные ограничения проверяются ниже */
   /* максимум пар в день у группы */
   if(!err){err=dayLimitErr(W.concat(placed),gl,[sd,dd])}
   /* пересечения по группе, преподавателю и аудитории */
@@ -816,6 +814,15 @@ function moveSlot(sd,sp,dd,dp,mg){
   });
 })();
 $("tb").addEventListener("click",function(e){
+  var pe=e.target.closest(".plEdit");
+  if(pe){
+    var entry=S.entries[+pe.dataset.e];if(!entry)return;
+    var value=window.prompt("Имя преподавателя для пар по предмету «"+entry.s+"» (оставь пустым, чтобы вернуть имя из связи преподавателей):",plShow(entry));
+    if(value===null)return;
+    if(typeof window.plSet!=="function"){askAlert("Редактирование имени преподавателя недоступно.");return}
+    plSet(entry.tc,entry.s,value.trim());
+    render();return;
+  }
   var r=e.target.closest(".rm");
   if(r&&r.dataset.tr){/* таблица преподавателя: убрать пару у всех его групп в этой клетке */
     var tn=r.dataset.t,dd=+r.dataset.d,pp=+r.dataset.p,sb=r.dataset.s;
@@ -946,7 +953,7 @@ function render(){
         var it=cell[g+"|"+d+"|"+p],a='data-g="'+esc(g)+'" data-d="'+d+'" data-p="'+(p+1)+'"';
         if(it){var ei=it.ei;
           var cf=TCM[it.e.tc+"|"+d+"|"+(p+1)]>1;
-          h+="<td "+a+'><div class="c'+(cf?" cf":"")+'"'+(cf?' title="Наложение: преподаватель занят в это время в другой группе"':"")+' draggable="true" data-e="'+ei+'" '+a+'><span class="rm noprint" data-e="'+ei+'" '+a+' title="Убрать эту пару">×</span>'+esc(it.e.s)+" ("+TYA[it.t]+")"+"<i>"+esc(plShow(it.e))+(it.r?" <b>"+esc(it.r)+"</b>":"")+"</i></div></td>";
+          h+="<td "+a+'><div class="c'+(cf?" cf":"")+'"'+(cf?' title="Наложение: преподаватель занят в это время в другой группе"':"")+' draggable="true" data-e="'+ei+'" '+a+'><span class="rm noprint" data-e="'+ei+'" '+a+' title="Убрать эту пару">×</span>'+esc(it.e.s)+" ("+TYA[it.t]+")"+"<i><span class=\"plEdit\" data-e=\""+ei+"\" title=\"Изменить отображаемое имя преподавателя для этого предмета\">"+esc(plShow(it.e))+"</span>"+(it.r?" <b>"+esc(it.r)+"</b>":"")+"</i></div></td>";
         }else h+="<td "+a+"></td>";
       });
       h+=FILL(nf,"<td></td>")+"</tr>";

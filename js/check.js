@@ -51,19 +51,46 @@ function checkSchedule(){
     if(o.maxL>=0&&o.minO<1e9&&o.maxL>o.minO)add("Порядок занятий","Группа "+o.g+", «"+o.s+"»: лекция ("+o.lp+") стоит позже практики/лабораторной ("+o.op+")")});
   return V;
 }
+function showCheckResults(by,total){
+  var ov=document.createElement("div");ov.className="modal-ov";
+  var bx=document.createElement("div");bx.className="modal-bx long";
+  var msg=document.createElement("div");msg.className="msg";msg.style.whiteSpace="normal";
+  var title=document.createElement("div");title.style.cssText="font-weight:700;font-size:16px;margin-bottom:12px";
+  title.textContent="Найдено нарушений: "+total;msg.appendChild(title);
+  Object.keys(by).forEach(function(type){
+    var items=by[type],section=document.createElement("div");
+    section.style.marginBottom="14px";
+    var head=document.createElement("div");head.style.fontWeight="700";
+    head.textContent=type+" — "+items.length+":";section.appendChild(head);
+    var shown=document.createElement("ul");shown.style.cssText="margin:4px 0 6px;padding-left:22px";
+    items.slice(0,3).forEach(function(text){
+      var li=document.createElement("li");li.style.whiteSpace="pre-line";li.textContent=text;shown.appendChild(li);
+    });
+    section.appendChild(shown);
+    if(items.length>3){
+      var rest=document.createElement("ul");rest.hidden=true;rest.style.cssText="margin:4px 0 6px;padding-left:22px";
+      items.slice(3).forEach(function(text){
+        var li=document.createElement("li");li.style.whiteSpace="pre-line";li.textContent=text;rest.appendChild(li);
+      });
+      var more=document.createElement("button"),n=items.length-3;
+      more.type="button";more.className="g";more.textContent="…и ещё "+n;
+      more.onclick=function(){rest.hidden=!rest.hidden;more.textContent=rest.hidden?"…и ещё "+n:"Свернуть"};
+      section.appendChild(more);section.appendChild(rest);
+    }
+    msg.appendChild(section);
+  });
+  var btns=document.createElement("div");btns.className="btns";
+  var ok=document.createElement("button");ok.type="button";ok.textContent="ОК";btns.appendChild(ok);
+  bx.appendChild(msg);bx.appendChild(btns);ov.appendChild(bx);document.body.appendChild(ov);
+  function close(){ov.remove()}
+  ok.onclick=close;ov.onclick=function(e){if(e.target===ov)close()};
+}
 function checkShow(){
   var V=checkSchedule();
   if(window.console&&console.table)console.table(V);
   if(!S.entries.length){askAlert("Расписание пусто — проверять нечего.");return V}
-  if(!V.length){askAlert("Нарушений не найдено ✓\nПроверено занятий: "+S.entries.length+".");return V}
+  if(!V.length){askAlert("Нарушений не найдено ✓\\nПроверено занятий: "+S.entries.length+".");return V}
   var by={};V.forEach(function(v){(by[v.type]=by[v.type]||[]).push(v.msg)});
-  var txt="Найдено нарушений: "+V.length+"\n",shown=0,LIM=12;
-  Object.keys(by).forEach(function(t){
-    txt+="\n"+t+" — "+by[t].length+":\n";
-    by[t].slice(0,3).forEach(function(m){txt+="• "+m+"\n";shown++});
-    if(by[t].length>3)txt+="  …и ещё "+(by[t].length-3)+"\n";
-  });
-  txt+="\nПолный список — в консоли браузера (F12): checkSchedule()";
-  askAlert(txt,"long");return V;
+  showCheckResults(by,V.length);return V;
 }
 document.getElementById("chk").onclick=checkShow;/* кнопка — в index.html */

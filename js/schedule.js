@@ -365,7 +365,7 @@ function ordOk(gs,s,d,st,p,bnd){
 }
 function pickTime(gs,s,tc,p,tot,used,lo,hi,soft){
   used=used||[];if(lo==null)lo=0;if(hi==null)hi=S.days-1;if(soft==null)soft=S.days;
-  var cand=[],best=1e9,tr=REF.t.filter(function(x){return x.n===tc})[0],nd=(tr&&tr.nd)||[];
+  var cand=[],best=1e9,bestTier=1e9,tr=REF.t.filter(function(x){return x.n===tc})[0],nd=(tr&&tr.nd)||[];
   /* в этой функции расписание не меняется, поэтому записи по дням и границы порядка «лекции раньше практик» считаются один раз */
   var pools=[],i0;for(i0=0;i0<S.days;i0++)pools.push([]);
   S.entries.forEach(function(e){if(pools[e.day])pools[e.day].push(e)});
@@ -402,8 +402,9 @@ function pickTime(gs,s,tc,p,tot,used,lo,hi,soft){
       var lecB=p.length&&p[0].t==="Лек"?d*60+st:0;
        var satPriority=satNeed?(d===satDay?-50000:50000):0;
       var sc=load*100+gap+lecB+(same?150:0)+near+(d>soft?200:0)-(join?(RELAX>=1?20000:2000):0)+ovl*5000+satPriority+(ex>0?ex*400:0)+(RELAX>=3&&(nd.indexOf(d)>=0||gs.some(function(g){return gOff(g,d)}))?20000:0);
-      if(sc<best){best=sc;cand=[]}
-      if(sc===best)cand.push({d:d,st:st});
+      var tier=satNeed?(d===satDay?(st+tot-1<=5?0:2):1):(d===satDay?1:0);
+      if(tier<bestTier||(tier===bestTier&&sc<best)){bestTier=tier;best=sc;cand=[]}
+      if(tier===bestTier&&sc===best)cand.push({d:d,st:st});
     }
   }
   return cand.length?cand[Math.floor(Math.random()*cand.length)]:null;
@@ -555,11 +556,12 @@ function placeCfgL(gs,s,tc,p,lvl){
 }
 function placeCfg0(gs,s,tc,p){
   var bl=makeBlocks(p,s,tc),before=S.entries.length,msgs,ok,used;
-  function plan(ordered){
+  function plan(ordered,blocks){
+    var work=blocks||bl;
     S.entries.length=before;msgs=[];ok=true;used=[];var prev=-1;
     S.entries.forEach(function(e){if(gs.indexOf(e.g)>=0&&e.s===s&&used.indexOf(e.day)<0)used.push(e.day)});
-    for(var bi=0;bi<bl.length;bi++){
-      var bp=buildParts(bl[bi]),tot=bp.reduce(function(a,x){return a+x.n},0),r=bl.length-1-bi;
+    for(var bi=0;bi<work.length;bi++){
+      var bp=buildParts(work[bi]),tot=bp.reduce(function(a,x){return a+x.n},0),r=work.length-1-bi;
       var pk=ordered?pickTime(gs,s,tc,bp,tot,used.concat(prev>=0?[prev]:[]).filter(function(u,i,a){return a.indexOf(u)===i}),prev+1,S.days-1-r,S.days-1-2*r):pickTime(gs,s,tc,bp,tot,used);
       if(!pk){ok=false;return}
       var day=pk.d,start=pk.st;used.push(day);prev=day;
@@ -568,7 +570,14 @@ function placeCfg0(gs,s,tc,p){
       msgs.push(names.join(" + ")+": "+DN[day]+", "+start+(tot>1?"–"+(start+tot-1):"")+" пара");
     }
   }
-  plan(bl.length>1);if(!ok&&bl.length>1)plan(false);
+  function splitBlocks(blocks){var out=[];blocks.forEach(function(b){b.forEach(function(x){out.push([x])})});return out}
+  var satDay=DN.indexOf("Сб"),fillFirstFive=satDay>=0&&gs.some(function(g){return Object.keys(dayOcc(g,satDay)).length<5});
+  if(fillFirstFive){
+    plan(false,splitBlocks(bl));
+    if(!ok&&bl.length>1)plan(false,bl);
+  }else{
+    plan(bl.length>1);if(!ok&&bl.length>1)plan(false,bl);
+  }
   /* пары не обязаны идти подряд: если блоки не встали, ставим каждую пару отдельно */
   if(!ok&&bl.some(function(b){return b.length>1})){var sg=[];bl.forEach(function(b){b.forEach(function(x){sg.push([x])})});bl=sg;plan(false)}
   if(!ok){S.entries.length=before;return null}

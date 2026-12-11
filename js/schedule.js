@@ -320,6 +320,7 @@ var RELAX=0;
 function conflict(ne,pool){
   if(RELAX<3&&gOff(ne.g,ne.day))return ne.g+": "+DN[ne.day]+" — выходной день группы.";
   var ns=slots(ne),arr=pool||S.entries,nd=ne.day,nrk=[],i,j,k;
+  if(DN[nd]==="Сб"&&!satSequenceOk(ne.g,nd,ns.map(function(x){return x.p}),arr))return"В субботу пары группы "+ne.g+" должны идти подряд с первой пары: сначала заполни пропущенные ранние пары.";
   for(j=0;j<ns.length;j++)nrk.push(rkey(ns[j].r));
   for(i=0;i<arr.length;i++){
     var e=arr[i];if(e.day!==nd)continue;

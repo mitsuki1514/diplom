@@ -321,7 +321,7 @@ $("es3").addEventListener("change",function(){
   var a=this.querySelectorAll("input"),b=$("es").querySelectorAll("input");
   Array.prototype.forEach.call(a,function(c,i){if(b[i])b[i].checked=c.checked});PKEEPSP=true;renderP();
 });
-$("pall").onchange=function(){PALLSBJ=this.checked;if(PSEL)PKEEP=PSEL;renderP()};
+$("pall").onchange=function(){PALLSBJ=this.checked;if(PSEL)PKEEP=PSEL;if(typeof renderT==="function")renderT();else renderP()};
 $("ps").onchange=function(){
   if(this.value==="__new__"){PPREV=PSEL;PNEW=true;PSEL="";renderP();$("pn").focus();return}
   PNEW=false;PNG=[];PNT=[];PSEL=this.value;PTG="";

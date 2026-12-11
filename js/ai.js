@@ -187,7 +187,7 @@
     throw new Error("Действие не поддерживается.");
   }
   function parseReply(content){
-    var x;try{x=JSON.parse(content)}catch(e){throw new Error("Модель ответила не в JSON. Повтори запрос или сформулируй его короче.")}
+    var x,t=String(content).replace(/<think>[\s\S]*?<\/think>/gi,"").replace(/```(?:json)?/gi,"").trim();try{x=JSON.parse(t)}catch(e1){var i=t.indexOf("{"),j=t.lastIndexOf("}");try{if(i<0||j<=i)throw 0;x=JSON.parse(t.slice(i,j+1))}catch(e2){throw new Error("Модель ответила не в JSON. Повтори запрос или сформулируй его короче.")}}
     if(!x||typeof x!=="object")throw new Error("Пустой ответ модели.");
     return x;
   }
@@ -200,8 +200,8 @@
     var messages=[{role:"system",content:systemPrompt}];
     turns.slice(-2).forEach(function(t){messages.push({role:t.role,content:t.content})});
     var userPayload={request:question,current_data:context};messages.push({role:"user",content:JSON.stringify(userPayload)});
-    fetchJson("/api/chat",{model:MODEL,messages:messages,stream:false,format:"json",keep_alive:0,options:{num_ctx:4096,num_predict:768,temperature:0.1}},180000).then(function(data){
-      var content=data&&data.message&&data.message.content;if(!content)throw new Error("Ollama вернула пустой ответ.");
+    fetchJson("/api/chat",{model:MODEL,messages:messages,stream:false,think:false,keep_alive:0,options:{num_ctx:4096,num_predict:768,temperature:0.1}},180000).then(function(data){
+      if(window.console)console.log("[ИИ-помощник v2] ответ Ollama:",data);var content=data&&data.message&&data.message.content;if(!content)throw new Error("Ollama вернула пустой ответ [v2: done_reason="+(data&&data.done_reason||"—")+", thinking="+((data&&data.message&&data.message.thinking||"").length)+" симв., токенов="+((data&&data.eval_count)||0)+", prompt="+((data&&data.prompt_eval_count)||0)+"].");
       var reply=parseReply(content),answer=String(reply.reply||"");
       turns.push({role:"user",content:question},{role:"assistant",content:content});if(turns.length>8)turns=turns.slice(-8);
       if(reply.action){var plan=validateAction(reply.action);if(plan.error){msg("assistant",(answer?answer+"\n\n":"")+plan.error)}else showPlan(plan,answer)}else msg("assistant",answer||"Нужно уточнить запрос: укажи конкретную группу, предмет или преподавателя.");
@@ -214,4 +214,3 @@
   el("aiSend").onclick=ask;
   el("aiPrompt").addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();ask()}});
 })();
- 

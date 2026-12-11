@@ -30,6 +30,7 @@ function checkSchedule(){
     if(t&&t.nd&&t.nd.indexOf(e.day)>=0)add("Выходной преподавателя",e.tc+": "+dn(e.day)+" — выходной (группа "+e.g+", «"+e.s+"»)");
     if(gOff(e.g,e.day))add("Выходной группы","Группа "+e.g+": "+dn(e.day)+" — выходной день группы («"+e.s+"», "+e.tc+")");
   });
+  var satChecked={};S.entries.forEach(function(e){if(DN[e.day]!=="Сб"||satChecked[e.g])return;satChecked[e.g]=1;if(!satSequenceOk(e.g,e.day,[],S.entries))add("Порядок пар в субботу","Группа "+e.g+": занятия субботы должны идти подряд с первой пары; сначала заполни пропущенные ранние пары.")});
   /* 3. группа: два занятия в одну пару */
   Object.keys(occG).forEach(function(k){var a=occG[k];if(a.length<2)return;var p=k.split("|");
     add("Наложение у группы","Группа "+p[0]+": "+dn(+p[1])+", "+p[2]+" пара — "+a.map(function(e){return"«"+e.s+"» ("+e.tc+")"}).join(" и "))});

@@ -218,6 +218,46 @@ function tchJoin(t,it,need){
   });
   return joined;
 }
+function tchRemaining(tn,g,s,p){
+  var order=[],want={},have={},rooms={};
+  (p||[]).forEach(function(x){if(!want[x.t]){want[x.t]=0;order.push(x.t)}want[x.t]+=x.n||0;if(x.r)rooms[x.t]=x.r});
+  S.entries.forEach(function(e){if(e.tc!==tn||e.g!==g||e.s!==s)return;(e.parts||[]).forEach(function(x){have[x.t]=(have[x.t]||0)+(x.n||0)})});
+  return order.map(function(t){return{t:t,n:Math.max(0,want[t]-(have[t]||0)),r:rooms[t]||""}}).filter(function(x){return x.n>0})
+}
+function tchPlanSig(p){return JSON.stringify((p||[]).map(function(x){return[x.t,x.n,x.r||""]}))}
+/* Расставляет доступную часть нагрузки в текущей фазе; успешно поставленные блоки остаются,
+   а недостающие пары повторно считаются в следующей фазе. */
+function tchPlacePartial(gs,s,tc,p,maxRelax,teacher,forced,used){
+  var blocks=makeBlocks(p,s,tc),placed=0,lines=[];
+  function put(gl,b){
+    var bp=buildParts(b);
+    for(var lv=0;lv<=maxRelax;lv++){
+      var m=lv?placeCfgL(gl,s,tc,bp,lv):placeCfg(gl,s,tc,bp);
+      if(!m)continue;
+      placed+=b.length*gl.length;
+      gl.forEach(function(g){used[g]=1});
+      if(lv>0)gl.forEach(function(g){
+        var f=forced.filter(function(x){return x.t===tc&&x.s===s&&x.g===g})[0];
+        if(f)f.lv=Math.max(f.lv,lv);else forced.push({t:tc,s:s,g:g,lv:lv})
+      });
+      lines.push(teacher+" — "+s+" ["+gl.join(", ")+"]"+(lv?" (с нарушением, ур."+lv+")":"")+": "+m.join("; "));
+      return true
+    }
+    return false
+  }
+  blocks.forEach(function(b){
+    if(put(gs,b))return;
+    var by={},ord=[],done=Object.create(null);
+    gs.forEach(function(g){var k=specOf(g);if(!by[k]){by[k]=[];ord.push(k)}by[k].push(g)});
+    if(ord.length>1)ord.forEach(function(k){if(put(by[k],b))by[k].forEach(function(g){done[g]=1})});
+    gs.forEach(function(g){
+      if(done[g])return;
+      if(put([g],b)){done[g]=1;return}
+      if(b.length>1)b.forEach(function(x){put([g],[x])})
+    })
+  });
+  return{placed:placed,lines:lines}
+}
 function tchBuild0(list,only,quiet){
   var lines=[],miss=[],bad=[],badList=[],forced=[],missList=[],jfail=[],cnt=0,had=0,used={};
   /* два прохода: сначала предметы с лекциями, затем только практики / лабораторные — чтобы лекции стояли в неделе раньше */
@@ -228,37 +268,39 @@ function tchBuild0(list,only,quiet){
       pl.skipped.forEach(function(x){var ng=/ \(нет групп\)$/.test(x);missList.push({t:t.n,s:ng?x.replace(/ \(нет групп\)$/,""):x,why:ng?"не указаны группы":"не заданы пары (лекции / практики / лабораторные)"})})}
     pl.items.forEach(function(it){
       if((ph===1)!==it.p.some(function(q){return q.t==="Лек"}))return;
-      /* уже стоящие пары не трогаем: добавляем только группы, у которых этого предмета у преподавателя ещё нет в расписании */
-      var need=it.gs.filter(function(g){return!S.entries.some(function(e){return e.tc===t.n&&e.s===it.s&&e.g===g})});
-      if(!need.length){had++;return}
-      /* новые группы сначала присоединяются к уже стоящей общей паре этого преподавателя по этому предмету (тот же день, время и аудитория) —
-         а не ставятся отдельно в другой день; если в общую пару группа не встаёт (занята, лимит пар в день), ищется обычное свободное время */
-      var jn=tchJoin(t,it,need);
-      need.forEach(function(g){if(jn.indexOf(g)<0&&jn.why&&jn.why[g])jfail.push(g+" («"+it.s+"», "+t.n+"): "+jn.why[g])});
-      if(jn.length){jn.forEach(function(g){used[g]=1});need=need.filter(function(g){return jn.indexOf(g)<0});cnt++;lines.push(t.n+" — "+it.s+" ["+jn.join(", ")+"]: добавлено к общей паре")}
-      if(!need.length)return;
-      var put=function(gl){var m=placeCfg(gl,it.s,t.n,it.p);if(m){gl.forEach(function(g){used[g]=1});lines.push(t.n+" — "+it.s+" ["+gl.join(", ")+"]: "+m.join("; "))}return!!m};
-      var done=false,fail=[];
-      if(put(need))done=true;
-      else{
-        var bp={},ord=[];need.forEach(function(g){var k=specOf(g);if(!bp[k]){bp[k]=[];ord.push(k)}bp[k].push(g)});
-        var rest=[];
-        if(ord.length>1)ord.forEach(function(k){if(put(bp[k]))done=true;else rest=rest.concat(bp[k])});else rest=need.slice();
-        var left=[];
-        rest.forEach(function(g){if(put([g]))done=true;else left.push(g)});
-        /* обычная расстановка не удалась — ослабляем ограничения по шагам (1: без лимита пар в день; 2: допускается наложение у преподавателя, аудитории по-прежнему не накладываются; 3: и в выходные преподавателя).
-           На каждом шаге сначала все оставшиеся группы ставятся одной общей парой (один предмет и один преподаватель), затем по одной */
-        var fput=function(gl,lv){var m=placeCfgL(gl,it.s,t.n,it.p,lv);if(m){gl.forEach(function(g){used[g]=1});done=true;gl.forEach(function(g){forced.push({t:t.n,s:it.s,g:g,lv:lv})});lines.push(t.n+" — "+it.s+" ["+gl.join(", ")+"] (с нарушением, ур."+lv+"): "+m.join("; "))}return!!m};
-        var maxRelax=PLACEMENT_PHASE>=0&&PLACEMENT_PHASE<3?0:3;
-        for(var lv=1;lv<=maxRelax&&left.length;lv++){
-          if(left.length>1&&fput(left,lv)){left=[];break}
-          left=left.filter(function(g){return!fput([g],lv)});
-        }
-        left.forEach(function(g){fail.push(g);badList.push({t:t.n,s:it.s,g:g,why:whyFail(g,it.s,t.n,it.p)})});
+      var fullNeed=it.gs.filter(function(g){
+        var has=S.entries.some(function(e){return e.tc===t.n&&e.s===it.s&&e.g===g});
+        return!has&&tchPlanSig(tchRemaining(t.n,g,it.s,it.p))===tchPlanSig(it.p)
+      });
+      if(fullNeed.length){
+        var jn=tchJoin(t,it,fullNeed);
+        fullNeed.forEach(function(g){if(jn.indexOf(g)<0&&jn.why&&jn.why[g])jfail.push(g+" («"+it.s+"», "+t.n+"): "+jn.why[g])});
+        if(jn.length){jn.forEach(function(g){used[g]=1});cnt++;lines.push(t.n+" — "+it.s+" ["+jn.join(", ")+"]: добавлено к общей паре")}
       }
-      if(done)cnt++;
-      if(fail.length)bad.push(t.n+" — «"+it.s+"»: "+fail.join(", "));
-    });
+      var by={},ord=[];
+      it.gs.forEach(function(g){
+        var rem=tchRemaining(t.n,g,it.s,it.p);if(!rem.length)return;
+        var k=tchPlanSig(rem);if(!by[k]){by[k]={p:rem,gs:[]};ord.push(k)}by[k].gs.push(g)
+      });
+      if(!ord.length){had++;return}
+      ord.forEach(function(k){
+        var q=tchPlacePartial(by[k].gs,it.s,t.n,by[k].p,0,t.n,forced,used);
+        if(q.placed){cnt++;lines=lines.concat(q.lines)}
+      });
+      if(PLACEMENT_PHASE>=3){
+        it.gs.forEach(function(g){
+          var rem=tchRemaining(t.n,g,it.s,it.p);if(!rem.length)return;
+          var q=tchPlacePartial([g],it.s,t.n,rem,3,t.n,forced,used);
+          if(q.placed){cnt++;lines=lines.concat(q.lines)}
+        });
+        var fail=[];
+        it.gs.forEach(function(g){
+          var rem=tchRemaining(t.n,g,it.s,it.p);if(!rem.length)return;
+          fail.push(g);badList.push({t:t.n,s:it.s,g:g,why:whyFail(g,it.s,t.n,rem)})
+        });
+        if(fail.length)bad.push(t.n+" — «"+it.s+"»: "+fail.join(", "))
+      }
+    })
   })});
   /* пары, поставленные с нарушением, переставляем в места без нарушений */
   var fixed=0;

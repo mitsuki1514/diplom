@@ -157,6 +157,11 @@ function tchRebuild(list,only){
 /* only — название предмета: тогда расставляются только пары этого предмета (у выбранных преподавателей) */
 /* расстановка с автоповтором: если после перестановки остались нарушения, результат этого запуска откатывается и расстановка делается заново
    (время подбирается с долей случайности) — до 10 попыток, пока не получится без нарушений; в итоге остаётся лучший вариант */
+function tchSatSlotCount(){
+  var sat=DN.indexOf("Сб"),seen=Object.create(null);if(sat<0)return 0;
+  S.entries.forEach(function(e){if(e.day!==sat)return;slots(e).forEach(function(x){if(x.p<=5)seen[e.g+"\\u0001"+x.p]=1})});
+  return Object.keys(seen).length
+}
 function tchBuild(list,only,silent){
   var snap=JSON.stringify(S.entries),t0=Date.now(),best=null,bestS=null,n=0,prio={};
   for(var a=0;a<10;a++){
@@ -175,8 +180,8 @@ function tchBuild(list,only,silent){
     runs.forEach(function(q){r.lines=r.lines.concat(q.lines);r.cnt+=q.cnt;r.forced=r.forced.concat(q.forced);r.fixed+=q.fixed});
     n++;
     r.forced.forEach(function(f){prio[f.t]=(prio[f.t]||0)+1});
-    var sc=r.forced.length*1000+r.bad.length;
-    if(!best||sc<best.sc){best={r:r,sc:sc};bestS=JSON.stringify(S.entries)}
+    var sc=r.forced.length*1000+r.bad.length,sat=tchSatSlotCount();
+    if(!best||sc<best.sc||(sc===best.sc&&sat>best.sat)){best={r:r,sc:sc,sat:sat};bestS=JSON.stringify(S.entries)}
     if(!r.forced.length||Date.now()-t0>25000)break;
   }
   S.entries=JSON.parse(bestS);

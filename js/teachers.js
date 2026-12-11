@@ -163,7 +163,17 @@ function tchBuild(list,only,silent){
     if(a)S.entries=JSON.parse(snap);
     /* преподаватели, у которых в прошлых попытках остались нарушения (любые), ставятся раньше остальных — пока в расписании больше всего свободных клеток */
     var ord=a?list.slice().sort(function(x,y){return(prio[y.n]||0)-(prio[x.n]||0)}):list;
-    var r=tchBuild0(ord,only,true);n++;
+    var runs=[],r;
+    try{
+      for(var phase=0;phase<=3;phase++){
+        PLACEMENT_PHASE=phase;
+        runs.push(tchBuild0(ord,only,true));
+      }
+    }finally{PLACEMENT_PHASE=-1}
+    var last=runs[3];
+    r={lines:[],miss:last.miss,cnt:0,had:runs[0].had,bad:last.bad,badList:last.badList,forced:[],fixed:0,missList:last.missList,jfail:last.jfail};
+    runs.forEach(function(q){r.lines=r.lines.concat(q.lines);r.cnt+=q.cnt;r.forced=r.forced.concat(q.forced);r.fixed+=q.fixed});
+    n++;
     r.forced.forEach(function(f){prio[f.t]=(prio[f.t]||0)+1});
     var sc=r.forced.length*1000+r.bad.length;
     if(!best||sc<best.sc){best={r:r,sc:sc};bestS=JSON.stringify(S.entries)}
@@ -185,6 +195,7 @@ function tchJoin(t,it,need){
   var cl={};
   Object.keys(by).forEach(function(g){
     var ge=by[g];if(cntKey(partsCnt(ge))!==wk)return;
+    if(!ge.every(function(e){return placementAvailable(e.day,e.start,slots(e).length)}))return;
     var sig=ge.map(function(e){return e.day+":"+e.start+":"+e.parts.map(function(x){return x.t+x.n+(x.r||"")}).join("+")}).sort().join("|");
     if(!cl[sig]){cl[sig]={g:[],ge:ge};order.push(sig)}cl[sig].g.push(g);
   });
@@ -238,7 +249,8 @@ function tchBuild0(list,only,quiet){
         /* обычная расстановка не удалась — ослабляем ограничения по шагам (1: без лимита пар в день; 2: допускается наложение у преподавателя, аудитории по-прежнему не накладываются; 3: и в выходные преподавателя).
            На каждом шаге сначала все оставшиеся группы ставятся одной общей парой (один предмет и один преподаватель), затем по одной */
         var fput=function(gl,lv){var m=placeCfgL(gl,it.s,t.n,it.p,lv);if(m){gl.forEach(function(g){used[g]=1});done=true;gl.forEach(function(g){forced.push({t:t.n,s:it.s,g:g,lv:lv})});lines.push(t.n+" — "+it.s+" ["+gl.join(", ")+"] (с нарушением, ур."+lv+"): "+m.join("; "))}return!!m};
-        for(var lv=1;lv<=3&&left.length;lv++){
+        var maxRelax=PLACEMENT_PHASE>=0&&PLACEMENT_PHASE<3?0:3;
+        for(var lv=1;lv<=maxRelax&&left.length;lv++){
           if(left.length>1&&fput(left,lv)){left=[];break}
           left=left.filter(function(g){return!fput([g],lv)});
         }

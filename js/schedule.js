@@ -363,6 +363,16 @@ function ordOk(gs,s,d,st,p,bnd){
   if(nl.length&&no.length&&Math.max.apply(null,nl)>Math.min.apply(null,no))return false;
   return true;
 }
+var PLACEMENT_PHASE=-1;/* 0: суббота 1–5; 1: будни; 2: суббота 6–8; 3: общий резерв */
+function placementTier(d,st,tot){
+  var satDay=DN.indexOf("Сб");
+  if(satDay<0||d!==satDay)return 1;
+  if(st>=1&&st+tot-1<=5)return 0;
+  if(st>=6&&st+tot-1<=8)return 2;
+  return 3;
+}
+function placementAllowed(d,st,tot){return PLACEMENT_PHASE<0||PLACEMENT_PHASE>=3||placementTier(d,st,tot)===PLACEMENT_PHASE}
+function placementAvailable(d,st,tot){return PLACEMENT_PHASE<0||PLACEMENT_PHASE>=3||placementTier(d,st,tot)<=PLACEMENT_PHASE}
 function pickTime(gs,s,tc,p,tot,used,lo,hi,soft){
   used=used||[];if(lo==null)lo=0;if(hi==null)hi=S.days-1;if(soft==null)soft=S.days;
   var cand=[],best=1e9,bestTier=1e9,tr=REF.t.filter(function(x){return x.n===tc})[0],nd=(tr&&tr.nd)||[];
@@ -380,6 +390,7 @@ function pickTime(gs,s,tc,p,tot,used,lo,hi,soft){
     var same=gs.some(function(g0){return pool.some(function(e0){return e0.g===g0&&e0.s===s})});
     var exD=0;if(RELAX>=1)gs.forEach(function(g){exD=Math.max(exD,subjDayN(g,s,d)+tot-cap)});
     for(var st=1;st+tot-1<=maxPairs;st++){
+      if(!placementAllowed(d,st,tot))continue;
       var gap=0;
       occ.forEach(function(o){var n=Object.keys(o).length;gap+=n?((o[st-1]||o[st+tot])?0:1):(st>3?1:0)});
       if(!ordOk(gs,s,d,st,p,bnd))continue;
@@ -618,7 +629,7 @@ $("rebuild").onclick=async function(){
   list.forEach(function(t){tchPlan(t).items.forEach(function(it){pairs.push(t.n+"\u0001"+it.s)})});
   var hasEntries=S.entries.some(function(e){return pairs.indexOf(e.tc+"\u0001"+e.s)>=0});
   if(!hasEntries){w.textContent="В расписании нет занятий из нагрузки преподавателей для перестройки.";return}
-  if(!(await askConfirm("Перестроить расписание по текущей нагрузке преподавателей? Все существующие пары этих предметов и преподавателей будут удалены и распределены заново: сначала суббота, пары 1–5, затем остальные дни. Субботние пары 6–8 будут использоваться, если в другие дни не хватает места.")))return;
+  if(!(await askConfirm("Перестроить расписание по текущей нагрузке преподавателей? Все существующие пары этих предметов и преподавателей будут удалены и распределены заново: сначала пробуются субботние пары 1–5 для всех групп, затем будни. Субботние пары 6–8 — резерв, если в будни не хватает мест.")))return;
   var r,oldSFON=SFON;
   SFON=false;
   try{r=tchRebuild(list)}catch(e){w.textContent="Не удалось перестроить расписание: "+(e&&e.message||"ошибка");return}finally{SFON=oldSFON}

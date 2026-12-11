@@ -152,6 +152,9 @@ td .c.cf,.xl td .c.cf{background:#ffd9cc!important;outline:2px solid #d9480f;out
 /* блок «Добавить в справочник» на вкладке «Расписание» */
 #addNew>summary{cursor:pointer;font-weight:600;font-size:15px}
 #addNew[open]>summary{margin-bottom:6px}
+.gd-head{border-top:1px solid var(--bd);padding-top:10px;margin:8px 0 6px}
+.gd-head h2{margin:0 0 3px}
+.gd-head .mu{display:block}
 .rename-section{margin:10px 0 8px}
 .rename-title{font-weight:600;margin-bottom:8px}
 .rename-row{display:grid;grid-template-columns:minmax(130px,.8fr) minmax(220px,2fr) minmax(210px,1.5fr) auto;gap:10px;align-items:end}

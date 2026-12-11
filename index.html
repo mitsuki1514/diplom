@@ -23,11 +23,11 @@
 <div id="tabAI" hidden>
 <div class="card noprint">
 <h2>ИИ-помощник расписания</h2>
-<div class="mu ai-intro">Помощник работает через Ollama на этом компьютере. Он может предложить перенос пары и изменения справочника; расписание изменится только после нажатия «Применить».</div>
-<div class="row ai-toolbar"><button class="g" id="aiConnect" type="button">Проверить Ollama</button><span class="mu" id="aiStatus" role="status">Не подключено</span><button class="g" id="aiClear" type="button">Очистить диалог</button></div>
-<details class="ai-help"><summary>Настройка на этом компьютере</summary>
-<ol class="mu"><li>На каждом компьютере установи Ollama и скачай модель командой <code>ollama pull qwen3.5:2b</code>. При первом запуске скачивание может занять время.</li><li>В PowerShell задай для учётной записи источник GitHub Pages: <code>[Environment]::SetEnvironmentVariable("OLLAMA_ORIGINS","https://mitsuki1514.github.io","User")</code>. Затем полностью закрой Ollama через значок в системном трее и запусти снова.</li><li>Нажми «Проверить Ollama». Если браузер спросит разрешение на локальную сеть — разреши его.</li></ol>
-<div class="mu">На компьютерах с 8 ГБ ОЗУ помощник использует модель 2B, контекст 4096 токенов и выгружает модель после каждого запроса. Для больших расписаний выбери группу, предмет или преподавателя во вкладке «Расписание». Запросы ИИ обрабатываются локальной Ollama; внешний ИИ API не используется.</div>
+<div class="mu ai-intro">Помощник работает через Gemini API (модель Gemini Flash). Он может предложить перенос пары и изменения справочника; расписание изменится только после нажатия «Применить».</div>
+<div class="row ai-toolbar"><label class="f u21" for="aiKey">API-ключ Gemini<input type="password" id="aiKey" class="cbi" autocomplete="off" spellcheck="false" placeholder="AIza…"></label><button class="g" id="aiConnect" type="button">Проверить Gemini</button><button class="g" id="aiForget" type="button">Удалить ключ</button><span class="mu" id="aiStatus" role="status">Не подключено</span><button class="g" id="aiClear" type="button">Очистить диалог</button></div>
+<details class="ai-help"><summary>Как подключить Gemini</summary>
+<ol class="mu"><li>Получи бесплатный API-ключ в <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> (раздел «Get API key»).</li><li>Вставь ключ в поле выше и нажми «Проверить Gemini». Ключ сохраняется только в этом браузере и никуда, кроме Google, не отправляется.</li><li>Рекомендуется в Google Cloud Console → «Credentials» ограничить ключ по HTTP-referrer адресом сайта (<code>https://mitsuki1514.github.io/*</code>), чтобы им нельзя было воспользоваться с других сайтов.</li></ol>
+<div class="mu">Для запроса в Google отправляются вопрос и выбранная часть расписания (названия групп, предметов, преподавателей). Для больших расписаний выбери группу, предмет или преподавателя во вкладке «Расписание». Быстрое переименование («Переименуй преподавателя X в Y») работает без обращения к модели.</div>
 </details>
 <div class="ai-log" id="aiLog" aria-live="polite"><div class="ai-note">Примеры: «Перенеси пару преподавателя X с субботы 3 на пятницу 2»; «Переименуй преподавателя X в Y»; «Установи предмету X максимум 3 пары в день».</div></div>
 <label class="f ai-prompt-label" for="aiPrompt">Что изменить</label>
@@ -177,7 +177,7 @@ window.addEventListener("error",function(e){
 <script src="js/platon.js?v=20261208h"></script>
 <script src="js/dblgroup.js?v=20261206c"></script>
 <script src="js/check.js?v=20261212i"></script>
-<script src="js/ai.js?v=20261211a"></script>
+<script src="js/ai.js?v=20261211b"></script>
 <script src="js/live.js?v=20261211c"></script>
 <script src="js/mirror.js?v=20261206c"></script>
 <script src="js/autoscroll.js?v=20261206c"></script>

@@ -85,7 +85,7 @@ function sfFill(){
   else{(REF.sbj||[]).forEach(addS);REF.t.forEach(function(x){(x.s||[]).forEach(addS)});S.entries.forEach(function(e){addS(e.s)})}
   if(SF.s&&!sm[SF.s])sl.push(SF.s);
   sl.sort(byr);
-  sb.innerHTML='<option value="">Все предметы</option>'+sl.map(function(x){return'<option value="'+esc(x)+'">'+esc(x)+"</option>"}).join("");
+  sb.innerHTML='<option value="">Все предметы и преподаватели</option>'+sl.map(function(x){return'<option value="'+esc(x)+'">'+esc(x)+"</option>"}).join("");
   sb.value=SF.s;
   var seen={},tl=[];
   base.forEach(function(x){

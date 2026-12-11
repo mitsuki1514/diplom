@@ -369,7 +369,7 @@ function pickTime(gs,s,tc,p,tot,used,lo,hi,soft){
   /* в этой функции расписание не меняется, поэтому записи по дням и границы порядка «лекции раньше практик» считаются один раз */
   var pools=[],i0;for(i0=0;i0<S.days;i0++)pools.push([]);
   S.entries.forEach(function(e){if(pools[e.day])pools[e.day].push(e)});
-  var bnd=RELAX>=3?null:ordBounds(gs,s),np=p.map(function(q){return{t:q.t,n:q.n,r:q.r}}),cap=maxDay(s,tc);
+  var bnd=RELAX>=3?null:ordBounds(gs,s),np=p.map(function(q){return{t:q.t,n:q.n,r:q.r}}),cap=maxDay(s,tc),satDay=DN.indexOf("Сб"),satNeed=satDay>=0&&gs.some(function(g){return Object.keys(dayOcc(g,satDay)).length<5});
   for(var d=0;d<S.days;d++){
     if((RELAX<3&&(nd.indexOf(d)>=0||gs.some(function(g){return gOff(g,d)})))||d<lo||d>hi)continue;
     var maxPairs=dayPairLimit(d),occ=gs.map(function(g){return dayOcc(g,d)});
@@ -400,7 +400,8 @@ function pickTime(gs,s,tc,p,tot,used,lo,hi,soft){
       if(RELAX>=2&&!join)pool.forEach(function(e0){if(e0.tc!==tc||gs.indexOf(e0.g)>=0)return;if(slots(e0).some(function(x){return x.p>=st&&x.p<=st+tot-1}))ovl++});
       var ex=exD;
       var lecB=p.length&&p[0].t==="Лек"?d*60+st:0;
-      var sc=load*100+gap+lecB+(same?150:0)+near+(d>soft?200:0)-(join?(RELAX>=1?20000:2000):0)+ovl*5000+(ex>0?ex*400:0)+(RELAX>=3&&(nd.indexOf(d)>=0||gs.some(function(g){return gOff(g,d)}))?20000:0);
+       var satPriority=satNeed?(d===satDay?-50000:50000):0;
+      var sc=load*100+gap+lecB+(same?150:0)+near+(d>soft?200:0)-(join?(RELAX>=1?20000:2000):0)+ovl*5000+satPriority+(ex>0?ex*400:0)+(RELAX>=3&&(nd.indexOf(d)>=0||gs.some(function(g){return gOff(g,d)}))?20000:0);
       if(sc<best){best=sc;cand=[]}
       if(sc===best)cand.push({d:d,st:st});
     }

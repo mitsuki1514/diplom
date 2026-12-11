@@ -953,7 +953,7 @@ function render(){
         var it=cell[g+"|"+d+"|"+p],a='data-g="'+esc(g)+'" data-d="'+d+'" data-p="'+(p+1)+'"';
         if(it){var ei=it.ei;
           var cf=TCM[it.e.tc+"|"+d+"|"+(p+1)]>1;
-          h+="<td "+a+'><div class="c'+(cf?" cf":"")+'"'+(cf?' title="Наложение: преподаватель занят в это время в другой группе"':"")+' draggable="true" data-e="'+ei+'" '+a+'><span class="rm noprint" data-e="'+ei+'" '+a+' title="Убрать эту пару">×</span>'+esc(it.e.s)+" ("+TYA[it.t]+")"+"<i><span class=\"plEdit\" data-e=\""+ei+"\" title=\"Изменить отображаемое имя преподавателя для этого предмета\">"+esc(plShow(it.e))+"</span>"+(it.r?" <b>"+esc(it.r)+"</b>":"")+"</i></div></td>";
+          h+="<td "+a+'><div class="c'+(cf?" cf":"")+'"'+(cf?' title="Наложение: преподаватель занят в это время в другой группе"':"")+' draggable="true" data-e="'+ei+'" '+a+'><span class="rm noprint" data-e="'+ei+'" '+a+' title="Убрать эту пару">×</span>'+esc(it.e.s)+" ("+TYA[it.t]+")"+"<i><span class=\"plEdit\" data-e=\""+ei+"\" style=\"cursor:text;border-bottom:1px dotted currentColor\" title=\"Изменить отображаемое имя преподавателя для этого предмета\">"+esc(plShow(it.e))+"</span>"+(it.r?" <b>"+esc(it.r)+"</b>":"")+"</i></div></td>";
         }else h+="<td "+a+"></td>";
       });
       h+=FILL(nf,"<td></td>")+"</tr>";

@@ -2,7 +2,7 @@
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Конструктор расписания (общие преподаватели)</title>
-<link rel="stylesheet" href="style.css?v=20261211c">
+<link rel="stylesheet" href="style.css?v=20261211d">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head><body><main>
 <h1>Конструктор расписания</h1>
@@ -83,7 +83,7 @@
 </div>
 <div id="anMsg" class="mu"></div></div>
 
-<div class="row" style="border-top:1px solid var(--bd);padding-top:10px;margin-top:8px;margin-bottom:6px" id="gdBox"><span class="mu"><b>Выходные дни групп</b> — выбери группы и отметь дни: в снятые дни (без галочки) у этих групп занятий не будет</span></div>
+<div class="gd-head" id="gdBox"><h2>Выходные дни групп</h2><div class="mu">Выбери группы и отметь дни: в снятые дни (без галочки) у этих групп занятий не будет</div></div>
 <div class="row u15"><label class="f">Группы<select id="gdn"></select></label><label class="f"><select id="gdx"></select></label><button class="g" id="gdall" type="button" title="Выбрать все группы кафедры (если кафедра не выбрана — все группы)">Выбрать все</button><button class="g" id="gdnone" type="button">Снять все</button><div class="u21"><span>Дни</span><div id="gdsw"></div></div></div>
 <div class="u10" id="gdch"></div>
 <div class="u10" id="gdas"></div>

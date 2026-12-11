@@ -94,9 +94,9 @@ function askConfirm(msg){
     ov.onclick=function(e){if(e.target===ov)done(false)};
   });
 }
-function askAlert(msg){
+function askAlert(msg,style){
   var ov=document.createElement("div");ov.className="modal-ov";
-  var bx=document.createElement("div");bx.className="modal-bx";
+  var bx=document.createElement("div");bx.className="modal-bx"+(style?" "+style:"");
   bx.innerHTML='<div class="msg"></div><div class="btns"><button type="button" data-x="1">ОК</button></div>';
   bx.querySelector(".msg").textContent=msg;
   ov.appendChild(bx);document.body.appendChild(ov);

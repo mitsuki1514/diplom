@@ -155,8 +155,13 @@ function anRenamePrev(){
 }
 function anRenameFill(){
   var typ=$("anrt").value,sel=$("anro"),old=sel.value,a=[],isG=typ==="group",sp=$("ans")?$("ans").value:"";
-  if(typ==="subject")a=subjAll().slice();
-  else if(typ==="teacher")a=REF.t.map(function(t){return t.n}).sort(byn);
+  /* как на вкладке «Расписание»: преподаватели и предметы — выбранной выше кафедры, группы — выбранной специальности */
+  var dep=anDept();
+  if(typ==="subject"){
+    if(dep){var sm={};(dep.sj||[]).forEach(function(x){sm[x]=1});REF.t.forEach(function(t){if((t.d||"")===dep.id)(t.s||[]).forEach(function(x){sm[x]=1})});a=Object.keys(sm).sort(byr)}
+    else a=subjAll().slice();
+  }
+  else if(typ==="teacher")a=REF.t.filter(function(t){return!dep||(t.d||"")===dep.id}).map(function(t){return t.n}).sort(byr);
   else a=(sp?groupsOf(sp):GR.filter(function(g){return!isDeleted(g)})).slice().sort(gcmp);
   sel.innerHTML='<option value="">— '+(isG?"выбери группу":"выбери запись")+' —</option>'+(isG?a.map(function(x){return'<option value="'+esc(x)+'">'+esc(anGNum(x,sp))+"</option>"}).join(""):anOpts(a));keep(sel,old);
   $("anrn").placeholder=typ==="teacher"?"Фамилия И.О. или полное ФИО":isG?"Например 11вв"+(sp&&sp!==COM?" ("+sp+"- подставится само)":""):"Новое название предмета";
@@ -276,6 +281,7 @@ $("anrc").addEventListener("click",function(e){
   var sel=$("anro");sel.value=(sel.value===g)?"":g;anRenameChips();
 });
 $("anro").addEventListener("change",anRenameChips);
+try{combo($("anro"))}catch(e){if(window.console)console.error(e)}/* выбор записи с поиском — как «Преподаватель», «Предмет», «Группы» на вкладке «Расписание» */
 $("anrn").addEventListener("input",anRenamePrev);
 $("anrt").onchange=anRenameFill;
 $("anra").onclick=function(){

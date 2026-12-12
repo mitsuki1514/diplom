@@ -278,7 +278,8 @@ var KNOWN_MERGES=[{from:["Алгебра и геометрия ( лек)","Ал�
 {from:["Искусственный интеллект и интеллектуальные системы"],to:"ИИ и интеллект. системы"},
 {from:["Базы данных в информационных системах"],to:"БД в ИС"},
 {from:["Вычислительные системы и сети"],to:"Вычисл. системы и сети"},
-{from:["Операционные системы"],to:"ОС"}],_km=false;
+{from:["Операционные системы"],to:"ОС"},
+{from:["Промышленные контроллеры имикроконтроллеры"],to:"Промышленные контроллеры и микроконтроллеры"}],_km=false;
 function applyKnownMerges(){
   if(_km)return false;_km=true;var any=false;
   try{KNOWN_MERGES.forEach(function(m){if(mergeSubjects(m.from,m.to))any=true});if(any){gsave();rsave()}}catch(e){if(window.console)console.error(e)}

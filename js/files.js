@@ -390,9 +390,12 @@ function abMatch(ab,full){
   return true;
 }
 var TPL_ALIAS={"Физическая культура":"Физкультура"};
+/* полное название из выписки → принятое сокращение (KNOWN_MERGES), чтобы импорт и очистка списка работали с одним и тем же названием */
+function canonSubj(nm){for(var i=0;i<KNOWN_MERGES.length;i++)if(KNOWN_MERGES[i].from.indexOf(nm)>=0)return KNOWN_MERGES[i].to;return nm}
 function tplSubj(nm){
   if(!nm)return nm;
-  var al=typeof unAlias==="function"?unAlias("s",nm):"";if(al)return al;
+  var al=typeof unAlias==="function"?unAlias("s",nm):"";if(al)return canonSubj(al);
+  nm=canonSubj(nm);
   var all=subjAll();if(all.indexOf(nm)>=0)return nm;
   if(TPL_ALIAS[nm]&&all.indexOf(TPL_ALIAS[nm])>=0)return TPL_ALIAS[nm];
   var kz=isKzSubj(nm),c=all.filter(function(x){return isKzSubj(x)===kz&&abMatch(x,nm)});
@@ -675,7 +678,7 @@ var _vbusy=false;
 async function importExtracts(){if(_vbusy)return;_vbusy=true;try{await importExtractsRun()}finally{_vbusy=false}}
 $("vyb").onclick=importExtracts;
 /* ===== автозагрузка выписок: при подключении папки (и при каждом открытии страницы) читаем подпапку «выписки», если файлы изменились ===== */
-var VSIG_KEY="vypsig7";
+var VSIG_KEY="vypsig8";
 /* импорт выписок только загружает данные; пары расставляются кнопкой «Добавить в расписание» */
 /* расставляет расписание по нагрузке только что загруженных преподавателей (уже стоящие пары не трогаются) */
 async function vypDirSilent(){
@@ -822,6 +825,8 @@ async function bindDir(dir,first){
     var b=await pick("ref",REF_FILE);
     if(b){
       var rl=b.f.size>0&&!!window.XLSX;
+      /* названия из predmety.xlsx добавляются до загрузки преподавателей, иначе pruneAll стирает у них предметы */
+      var sp=sc.subj;if(rl&&sp&&sp.f.size>0){try{if(!REF.sbj)REF.sbj=[];pParse(sp.buf||await sp.f.arrayBuffer()).sbj.forEach(function(x){if(REF.sbj.indexOf(x)<0)REF.sbj.push(x)})}catch(e){}}
       if(rl&&first)rl=await askConfirm("В папке уже есть справочник преподавателей «"+b.name+"».\nОК — загрузить справочник из него.\nОтмена — перезаписать файл текущим справочником.");
       if(rl){try{applyRef(parseRef(b.buf||await b.f.arrayBuffer()))}catch(e){}}
       RH=b.h;rst("Преподаватели: папка «"+dir.name+"», файл «"+b.name+"» сохраняется автоматически");rsync(true);

@@ -175,6 +175,7 @@ function loadPlan(rows,N){
      Всё, что стоит после этого — пробел, скобки, номер подгруппы, фамилия («БМТ-31 1 подгруппа», «БМТ-21вв (Антаев, Медет)») —
      это отдельная группа-подгруппа: «БМТ-31(1 подгруппа)», «БМТ-21вв(Антаев)», «БМТ-21вв(Медет)».
      Одиночная приписка через пробел («БМТ-31 к») — та же приписка, что и слитная: «БМТ-31к». */
+  function cyr(z){return String(z||"").replace(/c/gi,"\u0441").replace(/k/gi,"\u043a")}/* латинские c / k в приписке группы → кириллические с / к */
   function toks(str){
     str=String(str||"").replace(/_+/g," ").replace(/\s+/g," ").trim();
     var al1=unAlias("g",str);if(al1)return[al1];
@@ -191,16 +192,16 @@ function loadPlan(rows,N){
     ms.forEach(function(x,k){
       var lim=k+1<ms.length?ms[k+1].i:str.length,tail=str.slice(x.e,lim),cut=tail.search(/[;\n]/);
       if(cut>=0)tail=tail.slice(0,cut);
-      var sf="",sm=/^\s*(ск|вв|к|с)(?![а-яёa-z])/i.exec(tail);
-      if(sm){sf=sm[1];tail=tail.slice(sm[0].length)}
-      var km=sf.toLowerCase()==="с"&&/^\s*к(?![а-яёa-z])/i.exec(tail);if(km){sf="ск";tail=tail.slice(km[0].length)}/* «БМТ-11с к» = «БМТ-11ск» */
+      var sf="",sm=/^\s*([cс][kк]|вв|[kк]|[cс])(?![а-яёa-z])/i.exec(tail);
+      if(sm){sf=cyr(sm[1]);tail=tail.slice(sm[0].length)}
+      var km=sf.toLowerCase()==="с"&&/^\s*[kк](?![а-яёa-z])/i.exec(tail);if(km){sf="ск";tail=tail.slice(km[0].length)}/* «БМТ-11с к» = «БМТ-11ск» */
       var g0=nrm(x.a+"-"+x.b+sf);
       if(!progs[g0.split("-")[0]])return;
       /* сокращённый список «БИС-21, 21с, 11вв»; после номера может стоять подгруппа: «БТТ-11, 11с Абдыш, 21» = БТТ-11, БТТ-11с(Абдыш), БТТ-21 */
       var shg=[],m2;
-      while((m2=/^\s*,\s*(\d{1,3})(ск|вв|к|с)?(?![а-яёa-z0-9])/i.exec(tail))){
+      while((m2=/^\s*,\s*(\d{1,3})([cс][kк]|вв|[kк]|[cс])?(?![а-яёa-z0-9])/i.exec(tail))){
         tail=tail.slice(m2[0].length);
-        var gg=m2[1].length===2?nrm(x.a+"-"+m2[1]+(m2[2]||"")):"",sn=[],pq=/^\s*\(([^()]*)\)/.exec(tail);
+        var gg=m2[1].length===2?nrm(x.a+"-"+m2[1]+cyr(m2[2])):"",sn=[],pq=/^\s*\(([^()]*)\)/.exec(tail);
         if(pq){tail=tail.slice(pq[0].length);pq[1].split(",").forEach(function(z){z=z.replace(/[_\s]+/g," ").trim();if(z&&!note(z))sn.push(z)})}
         var nm=/^([^,;()]*)/.exec(tail)[1];
         if(nm.trim()&&!/^\s*\d/.test(nm)){tail=tail.slice(nm.length);sn.push(nm.replace(/[()_,.\s]+/g," ").trim())}
@@ -273,7 +274,8 @@ function loadPlan(rows,N){
     /* каждый столбец проверяется по содержимому: семестр — целое число, названия дисциплин — текст с буквами */
     if(cS>=0){var sv=String(r[cS]==null?"":r[cS]).trim().replace(/\.0+$/,"");if(sv&&!/^\d{1,2}$/.test(sv))continue}
     var base=toks(r[cG])[0]||"",kz=base&&isKzGroup(base);
-    var gl=toks(r[cL]);if(base&&gl.indexOf(base)<0)gl.push(base);
+    /* группа берётся ТОЛЬКО из заголовка блока («Группа БЭ-11» под ПЛАТОН / РЕАЛ); столбец «ГРУППЫ (в каких группах параллельно читается)» не учитывается */
+    var gl=base?[base]:[];
     var good=[];gl.forEach(function(g){
       if(own[g.split("-")[0]]){if(!grSet[g])addG[g]=1;good.push(g)}
       else if(grSet[g])good.push(g);else skipG[g]=1;

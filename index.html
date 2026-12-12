@@ -2,7 +2,7 @@
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Конструктор расписания (общие преподаватели)</title>
-<link rel="stylesheet" href="style.css?v=20261211ai">
+<link rel="stylesheet" href="style.css?v=20261212j">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head><body><main>
 <h1>Конструктор расписания</h1>
@@ -93,8 +93,10 @@
 <label class="f">Тип записи<select id="anrt"><option value="subject">Предмет</option><option value="teacher">Преподавателя</option><option value="group">Группу</option></select></label>
 <label class="f">Текущая запись<select id="anro"></select></label>
 <label class="f">Новое название<input type="text" id="anrn" size="28" placeholder="Новое название"></label>
-<button class="g" id="anra" type="button">Переименовать</button>
+<div class="rename-btns"><button class="g" id="anra" type="button">Переименовать</button><button class="g" id="anrm" type="button" hidden title="Влить выбранную группу в уже существующую (название впиши в «Новое название», например 11вв): преподаватели, закрепления и нагрузка перейдут к ней, выбранная группа будет убрана">Объединить</button></div>
 </div>
+<div id="anrgw" hidden style="margin-top:8px"><span style="font-size:13px;color:var(--mu)">Группы специальности (клик — выбрать группу)</span><div id="anrc" style="display:flex;flex-wrap:wrap;margin-top:6px"></div></div>
+<div id="anrp" class="mu u11"></div>
 <div id="anMsg" class="mu"></div></div>
 
 <div class="gd-head" id="gdBox"><h2>Выходные дни групп</h2><div class="mu">Выбери группы и отметь дни: в снятые дни (без галочки) у этих групп занятий не будет</div></div>
@@ -170,7 +172,7 @@ window.addEventListener("error",function(e){
 <script src="js/files.js?v=20261212c"></script>
 <script src="js/staff.js?v=20261206c"></script>
 <script src="js/lastimp.js?v=20261206c"></script>
-<script src="js/app.js?v=20261211ai"></script>
+<script src="js/app.js?v=20261212j"></script>
 <script src="js/pin.js?v=20261206c"></script>
 <script src="js/saveall.js?v=20261208a"></script>
 <script src="js/savebind.js?v=20261206c"></script>

@@ -137,7 +137,18 @@ function renderP(){
   var teacherFiltered=false;
   if(!PNEW&&typeof curT==="function"){var _ct=curT();if(_ct){ts=ts.filter(function(t){return t===_ct});teacherFiltered=true}}/* блок занятий — только у выбранного преподавателя и только если предмет за ним закреплён */
   var sourceGroups=!PNEW&&PSEL&&REF.sg&&Array.isArray(REF.sg[PSEL])?REF.sg[PSEL]:[];
-  var sourceGroupInfo=sourceGroups.length?'<div class="mu" style="margin:0 0 8px">Группы из выписки: '+esc(sourceGroups.join(", "))+'</div>':'';
+  /* группы из выписки: сначала выбранного преподавателя, затем незакреплённые, затем чужие с фамилией */
+  var sourceGroupInfo='';
+  if(sourceGroups.length){
+    var sgT=typeof curT==="function"?curT():null,sgMine=[],sgNone=[],sgOther=[];
+    sourceGroups.forEach(function(g){
+      var who=REF.t.filter(function(t){return t.s.indexOf(PSEL)>=0&&tgAssigned(t,PSEL).indexOf(g)>=0});
+      if(sgT&&who.indexOf(sgT)>=0)sgMine.push(g);
+      else if(who.length)sgOther.push(g+" ("+who.map(function(t){return t.n}).join(", ")+")");
+      else sgNone.push(g+" — не закреплена");
+    });
+    sourceGroupInfo='<div class="mu" style="margin:0 0 8px">Группы из выписки: '+esc(sgMine.concat(sgNone,sgOther).join(", "))+'</div>';
+  }
   var emptyText=PSEL&&allTs.length?(teacherFiltered?"У выбранного преподавателя предмет не закреплён. Закреплён за: "+allTs.map(function(t){return t.n}).join(", ")+".":"Предмет закреплён за: "+allTs.map(function(t){return t.n}).join(", ")+"."):PSEL&&sourceGroups.length?"В выписке указаны группы, но преподаватель не указан.":(PSEL?"Пока никто не закреплён.":(PNEW?"Пока никто не выбран.":"Выбери или добавь предмет."));
   $("pl").innerHTML=sourceGroupInfo+(ts.length?ts.map(function(t){var chip='<span class="chip">'+esc(t.n)+'<b data-n="'+esc(t.n)+'" title="Открепить">×</b></span>';
     if(PNEW||!PSEL)return chip;

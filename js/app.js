@@ -139,13 +139,6 @@ function anGName(v){
   head=nrm(head.replace(/\s+/g,"")).replace(/K/g,"\u041a");/* заглавные; латинские C и K → русские С и К */
   return(pre&&pre!==COM)?pre+"-"+head+tail:head+tail;
 }
-function anRenameChips(){
-  var w=$("anrgw"),c=$("anrc"),typ=$("anrt").value;if(!w||!c)return;
-  if(typ!=="group"){w.hidden=true;return}
-  var sp=$("ans").value,sel=$("anro").value,l=(sp?groupsOf(sp):GR.filter(function(g){return!isDeleted(g)})).slice().sort(gcmp);
-  w.hidden=false;
-  c.innerHTML=l.length?l.map(function(x){var on=x===sel;return'<span class="chip'+(on?" ok on":"")+'" data-g="'+esc(x)+'" title="Клик — '+(on?"снять выбор":"выбрать группу")+'">'+esc(anGNum(x,sp))+"</span>"}).join(""):'<span class="mu u8">В специальности «'+esc(sp||"—")+'» групп нет.</span>';
-}
 function anRenamePrev(){
   var el=$("anrp");if(!el)return;
   if($("anrt").value!=="group"){el.textContent="";return}
@@ -166,7 +159,7 @@ function anRenameFill(){
   sel.innerHTML='<option value="">— '+(isG?"выбери группу":"выбери запись")+' —</option>'+(isG?a.map(function(x){return'<option value="'+esc(x)+'">'+esc(anGNum(x,sp))+"</option>"}).join(""):anOpts(a));keep(sel,old);
   $("anrn").placeholder=typ==="teacher"?"Фамилия И.О. или полное ФИО":isG?"Например 11вв"+(sp&&sp!==COM?" ("+sp+"- подставится само)":""):"Новое название предмета";
   var bm=$("anrm");if(bm)bm.hidden=!isG;
-  anRenameChips();anRenamePrev();
+  anRenamePrev();
 }
 function anAliasRename(kind,from,to){
   if(typeof unMap!=="function")return;
@@ -276,11 +269,6 @@ $("anrm").onclick=async function(){
   $("anrn").value="";anRenameFill();
   anMsg("«"+from+"» объединена с «"+tg+"»: пар перенесено — "+r.moved+(r.skipped?", пропущено (предмет уже есть или наложение) — "+r.skipped:"")+".");
 };
-$("anrc").addEventListener("click",function(e){
-  var c=e.target.closest(".chip");if(!c)return;var g=c.getAttribute("data-g");if(!g)return;
-  var sel=$("anro");sel.value=(sel.value===g)?"":g;anRenameChips();
-});
-$("anro").addEventListener("change",anRenameChips);
 try{combo($("anro"))}catch(e){if(window.console)console.error(e)}/* выбор записи с поиском — как «Преподаватель», «Предмет», «Группы» на вкладке «Расписание» */
 $("anrn").addEventListener("input",anRenamePrev);
 $("anrt").onchange=anRenameFill;

@@ -757,11 +757,12 @@ function moveSlot(sd,sp,dd,dp,mg){
   /* максимум пар в день у группы */
   if(!err){err=dayLimitErr(W.concat(placed),gl,[sd,dd])}
   /* пересечения по группе, преподавателю и аудитории */
+  placed.sort(function(x,y){return x.day-y.day||x.start-y.start});/* раньше стоящие пары проверяются первыми: иначе обмен в субботу отклонялся */
   var bak=S.entries;
   if(!err){S.entries=W;
     for(var i=0;i<placed.length;i++){var m=conflict(placed[i]);if(m){err=m;break}S.entries.push(placed[i])}
   }
-  if(err){S.entries=bak;w.textContent="Не получилось переместить: "+err;return}
+  if(err){S.entries=bak;w.textContent="Не получилось переместить: "+err;askAlert(w.textContent);return}
   mergeAdj(S.entries,gl);
   w.textContent=swapped?"Пары поменялись местами.":"Пара перенесена.";
   save();render();

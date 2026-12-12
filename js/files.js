@@ -266,6 +266,12 @@ function loadPlan(rows,N){
     });
     return out;
   }
+  /* закрепление: группы из столбца «ГРУППЫ» (поток). Записи с часами «(1ч)», «(4 кр-2ч)» не берутся; названия распознаются так же, как группа блока */
+  function colGroups(v){
+    var t=String(v==null?"":v).trim();if(!t)return[];
+    var keep=t.split(/[,;\n]+(?![^()]*\))/).filter(function(p){var m=/^\s*(?:[А-ЯЁA-Z]{1,5}\s*-?\s*)?\d{2}/i.exec(p),tl=m?p.slice(m[0].length):p;return!/\d\s*(ч|кр)/i.test(tl)});
+    return toks(keep.join(", "));
+  }
   /* то, что в строке не удалось разобрать: kind t — преподаватель, g — группа */
   function addUn(kind,col,text,why,vr,good,r){
     var k=kind+"|"+unN(text),o=unK[k];
@@ -279,6 +285,8 @@ function loadPlan(rows,N){
     });
     (good||[]).forEach(function(g){if(o.g.indexOf(g)<0)o.g.push(g)});
   }
+  /* группы-заголовки блоков своей кафедры: они будут добавлены в список «Группы», значит на них тоже можно закреплять */
+  var baseOwn={};for(var i0=1;i0<rows.length;i0++){var rr=rows[i0];if(!rr)continue;var b0=toks(rr[cG])[0];if(b0&&own[b0.split("-")[0]])baseOwn[b0]=1}
   for(var i=1;i<rows.length;i++){
     var r=rows[i];if(!r||!r.some(function(v){return String(v==null?"":v).trim()}))continue;
     if(cP>=0&&String(r[cP]==null?"":r[cP]).trim().toUpperCase()==="ПЛАТОН")continue;/* повторная строка заголовков */
@@ -287,12 +295,13 @@ function loadPlan(rows,N){
     /* каждый столбец проверяется по содержимому: семестр — целое число, названия дисциплин — текст с буквами */
     if(cS>=0){var sv=String(r[cS]==null?"":r[cS]).trim().replace(/\.0+$/,"");if(sv&&!/^\d{1,2}$/.test(sv))continue}
     var base=toks(r[cG])[0]||"",kz=base&&isKzGroup(base);
-    /* группа берётся ТОЛЬКО из заголовка блока («Группа БЭ-11» под ПЛАТОН / РЕАЛ); столбец «ГРУППЫ (в каких группах параллельно читается)» не учитывается */
+    /* группа блока («Группа БЭ-11» под ПЛАТОН / РЕАЛ) + закрепление: группы потока из столбца «ГРУППЫ», но только те, что есть в списке «Группы» (gruppy.xlsx) или являются заголовками блоков своей кафедры; остальные в этом столбце игнорируются */
     var gl=base?[base]:[];
     var good=[];gl.forEach(function(g){
       if(own[g.split("-")[0]]){if(!grSet[g])addG[g]=1;good.push(g)}
       else if(grSet[g])good.push(g);else skipG[g]=1;
     });
+    if(base&&good.length)colGroups(r[cL]).forEach(function(g){if(good.indexOf(g)<0&&(grSet[g]||baseOwn[g]))good.push(g)});
     /* дисциплина — из «ДИСЦИПЛИНА РУС»; для групп с припиской «к» — из «ДИСЦИПЛИНА КАЗ» (если КАЗ пуст — РУС): выбирается для каждой группы отдельно */
     good.forEach(function(g){usedG[g]=1});
     var gk=good.filter(function(g){return isKzGroup(g)}),gu=good.filter(function(g){return!isKzGroup(g)}),vr=[];

@@ -75,6 +75,14 @@ function renderTS(){
   box.innerHTML=h+"</tbody></table>";
 }
 /* ===== расписание строится из нагрузки преподавателей: предметы t.s, занятия t.ty, группы из списка групп преподавателя t.g ===== */
+/* поток: группы, связанные столбцом «ГРУППЫ» выписки (подгруппы одного кода — вместе) */
+function lnkIds(tn,s,gs){
+  var L=(REF.pl||{})[tn+"\u0001"+s];if(!L)return null;
+  var p={};function bc(g){return g.replace(/\(.*$/,"").trim().toLowerCase()}
+  function f(x){if(!p[x])p[x]=x;return p[x]===x?x:(p[x]=f(p[x]))}
+  gs.forEach(function(g){(L[g]||[]).forEach(function(c){if(gs.some(function(h){return bc(h)===c}))p[f(bc(g))]=f(c)})});
+  return function(g){return L[g]?f(bc(g)):""};
+}
 function tchPlan(t){
   var items=[],skipped=[];
   t.s.forEach(function(s){
@@ -86,8 +94,9 @@ function tchPlan(t){
     if(SFON){var sc=sfGroupScope();if(sc)gs=gs.filter(function(g){return sc.indexOf(g)>=0});if(!gs.length)return}
     if(!gs.length){skipped.push(s+" (нет групп)");return}
     /* у группы могут быть свои занятия (t.tyg[предмет][группа]): группы с одинаковыми занятиями ставятся вместе */
-    var by={},ord=[];
-    gs.forEach(function(g){var c=ov&&ov[g]?ov[g]:cf,q=c?tyParts(c):[];if(!q.length)return;var k=JSON.stringify(q);if(!by[k]){by[k]={s:s,gs:[],p:q};ord.push(k)}by[k].gs.push(g)});
+    var by={},ord=[],lid=lnkIds(t.n,s,gs);
+
+    gs.forEach(function(g){var c=ov&&ov[g]?ov[g]:cf,q=c?tyParts(c):[];if(!q.length)return;var k=JSON.stringify(q)+(lid?lid(g):"");if(!by[k]){by[k]={s:s,gs:[],p:q};ord.push(k)}by[k].gs.push(g)});
     if(!ord.length){skipped.push(s);return}
     ord.forEach(function(k){items.push(by[k])});
   });
@@ -208,6 +217,7 @@ function tchJoin(t,it,need){
   var joined=[];joined.why={};
   need.forEach(function(g){
     for(var i=0;i<order.length;i++){
+      if(!cl[order[i]].g.some(function(h){return it.gs.indexOf(h)>=0}))continue;/* только свой поток */
       var src=cl[order[i]].ge,days=[],add=[],ok=true;
       src.forEach(function(e){if(days.indexOf(e.day)<0)days.push(e.day)});
       src.forEach(function(e){add.push({g:g,s:e.s,tc:e.tc,day:e.day,start:e.start,parts:e.parts.map(function(x){return{t:x.t,n:x.n,r:x.r}})})});

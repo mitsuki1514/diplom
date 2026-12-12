@@ -743,7 +743,7 @@ function tgChips(t){
   return'<div class="row" style="margin:0 0 6px"><div class="f" style="max-width:100%;flex-basis:100%"><span style="font-size:13px;color:var(--mu)">Группы</span>'
    +'<div class="row" style="margin:6px 0 0;align-items:flex-end">'+tgSel(t)+(all.length&&cs?'<button type="button" data-tg="all" title="Закрепить за предметом все группы преподавателя">Выбрать все</button><button class="g" type="button" data-tg="none" title="Снять закрепление со всех групп">Снять все</button>':"")+tgDel(t)+"</div>"
    +'<div style="display:flex;flex-wrap:wrap;align-items:center;margin-top:6px">'
-   +(l.length?l.map(function(g){var own=t.g.indexOf(g)>=0;return'<span class="chip'+(as.indexOf(g)>=0?" ok":"")+(g===PTG?" on":"")+'"'+' data-tg="tog" data-g="'+esc(g)+'" title="'+(own?(cs?"Нажми, чтобы закрепить группу за предметом «"+esc(cs)+"» или открепить":"Сначала добавь предмет"):"Группа ещё не добавлена преподавателю — нажми, чтобы добавить")+'">'+esc(g)+(own?' <b data-tg="x" data-g="'+esc(g)+'" title="Убрать группу у преподавателя">\u00d7</b>':"")+"</span>"}).join(""):'<span class="mu">'+(cs&&all.length?'За предметом группы не закреплены — выбери группу в списке или нажми «Выбрать все»':'Выбери группу в списке — она добавится сама')+'</span>')
+   +(l.length?l.map(function(g){var own=t.g.indexOf(g)>=0;return'<span class="chip'+(as.indexOf(g)>=0?" ok":"")+(g===PTG?" on":"")+'"'+' data-tg="tog" data-g="'+esc(g)+'" title="'+(own?(cs?"Клик — выбрать группу для редактирования (ещё раз — все группы). Ctrl+клик — открепить от предмета «"+esc(cs)+"»":"Сначала добавь предмет"):"Группа ещё не добавлена преподавателю — нажми, чтобы добавить")+'">'+esc(g)+(own?' <b data-tg="x" data-g="'+esc(g)+'" title="Убрать группу у преподавателя">\u00d7</b>':"")+"</span>"}).join(""):'<span class="mu">'+(cs&&all.length?'За предметом группы не закреплены — выбери группу в списке или нажми «Выбрать все»':'Выбери группу в списке — она добавится сама')+'</span>')
    +"</div></div></div>";
 }
 function tgEdit(el,r){
@@ -751,7 +751,6 @@ function tgEdit(el,r){
   if(el.dataset.k==="tgn"){var st0=TGSEL[t.n]||(TGSEL[t.n]={});st0.n=el.value;st0.exact=!!el._exact;st0.q=el._q||"";el._exact=false;if(el.value)tgAddNum(t);return}
   if(el.dataset.k==="tgx"){var qx=el._exact?el.value:(el._q||el.value);el._exact=false;if(el.value)tgDelNum(t,qx);return}
 }
-var _tgT=null;
 function tgTog(t,gg){
     var cs0=tgCur(t);
     if(t.g.indexOf(gg)<0){
@@ -777,8 +776,9 @@ function tgClick(e){
     rsave();renderT();refreshAll();return;
   }
   if(a==="tog"){
-    var ggt=b.dataset.g;clearTimeout(_tgT);if(e.detail>1)return;
-    _tgT=setTimeout(function(){tgTog(t,ggt)},260);return;
+    var ggt=b.dataset.g,cst=tgCur(t);if(e.detail>1)return;
+    if(e.ctrlKey||e.metaKey||t.g.indexOf(ggt)<0||!cst){tgTog(t,ggt);return}
+    PNEW=false;PKEEP=cst;PTG=(PTG===ggt?"":ggt);renderT();return;
   }
   if(a==="x"){var g=b.dataset.g;tClean(t,function(x){return x!==g});rsave();renderT();refreshAll();return}
   if(a==="add"){tgAddNum(t)}
@@ -888,12 +888,6 @@ $("pas").onclick=function(){
   if(t.s.indexOf(v)<0){t.s.push(v);t.s.sort(byr)}
   TGCUR[t.n]=v;PTG="";PNEW=false;PKEEP=v;rsave();renderR();refreshAll();
 };
-$("tl").addEventListener("dblclick",function(e){
-  var c=e.target.closest&&e.target.closest('[data-tg="tog"]');if(!c)return;
-  var r=c.closest(".tr"),t=r&&REF.t[+r.dataset.i];if(!t)return;
-  var g=c.dataset.g,cs=tgCur(t);if(!cs||t.g.indexOf(g)<0)return;
-  clearTimeout(_tgT);PNEW=false;PKEEP=cs;PTG=(PTG===g?"":g);renderT();
-});
 /* выбор дней преподавателя: клик — выбрать/снять день, двойной клик — оставить только этот день */
 function curT(){var d=$("ed").value;return REF.t.filter(function(t){return t.n===SELN&&(t.d||"")===d})[0]||REF.t.filter(function(t){return t.n===SELN})[0]}
 function daySet(r,t,sel){

@@ -425,11 +425,12 @@ function moveTSlot(tn,sd,sp,dd,dp,sb){
   b.forEach(function(x){placed.push(mkSlotEntry(x,sd,sp));if(gl.indexOf(x.g)<0)gl.push(x.g)});
   /* ручной перенос может выходить за выбранные дни преподавателя */
   if(!err){err=dayLimitErr(W.concat(placed),gl,[sd,dd])}
+  placed.sort(function(x,y){return x.day-y.day||x.start-y.start});/* раньше стоящие пары проверяются первыми: иначе обмен в субботу отклонялся */
   var bak=S.entries;
   if(!err){S.entries=W;
     for(var i=0;i<placed.length;i++){var m=conflict(placed[i]);if(m){err=m;break}S.entries.push(placed[i])}
   }
-  if(err){S.entries=bak;tmsg("Не получилось переместить: "+err,true);return}
+  if(err){S.entries=bak;tmsg("Не получилось переместить: "+err,true);askAlert("Не получилось переместить: "+err);return}
   mergeAdj(S.entries,gl);
   save();render();
   tmsg(b.length?"Пары поменялись местами.":"Пара перенесена.");

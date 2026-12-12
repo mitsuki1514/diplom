@@ -265,48 +265,52 @@ function tchPlacePartial(gs,s,tc,p,maxRelax,teacher,forced,used){
 }
 function tchBuild0(list,only,quiet){
   var lines=[],miss=[],bad=[],badList=[],forced=[],missList=[],jfail=[],cnt=0,had=0,used={};
-  /* два прохода: сначала предметы с лекциями, затем только практики / лабораторные — чтобы лекции стояли в неделе раньше */
-  [1,2].forEach(function(ph){list.forEach(function(t){
+  /* порядок расстановки: сначала занятия с наибольшим потоком (больше всего групп слушают занятие вместе), в самую последнюю очередь — с наименьшим.
+     Поток — число групп в занятии (it.gs). При равном потоке раньше ставятся занятия с лекциями, затем сохраняется порядок преподавателей из списка. */
+  var tasks=[];
+  list.forEach(function(t){
     var pl=tchPlan(t);
     if(only){pl.items=pl.items.filter(function(it){return it.s===only});pl.skipped=pl.skipped.filter(function(x){return x===only||x.indexOf(only+" (")===0})}
-    if(ph===1&&pl.skipped.length){miss.push(t.n+": "+pl.skipped.join(", "));
+    if(pl.skipped.length){miss.push(t.n+": "+pl.skipped.join(", "));
       pl.skipped.forEach(function(x){var ng=/ \(нет групп\)$/.test(x);missList.push({t:t.n,s:ng?x.replace(/ \(нет групп\)$/,""):x,why:ng?"не указаны группы":"не заданы пары (лекции / практики / лабораторные)"})})}
-    pl.items.forEach(function(it){
-      if((ph===1)!==it.p.some(function(q){return q.t==="Лек"}))return;
-      var fullNeed=it.gs.filter(function(g){
-        var has=S.entries.some(function(e){return e.tc===t.n&&e.s===it.s&&e.g===g});
-        return!has&&tchPlanSig(tchRemaining(t.n,g,it.s,it.p))===tchPlanSig(it.p)
-      });
-      if(fullNeed.length){
-        var jn=tchJoin(t,it,fullNeed);
-        fullNeed.forEach(function(g){if(jn.indexOf(g)<0&&jn.why&&jn.why[g])jfail.push(g+" («"+it.s+"», "+t.n+"): "+jn.why[g])});
-        if(jn.length){jn.forEach(function(g){used[g]=1});cnt++;lines.push(t.n+" — "+it.s+" ["+jn.join(", ")+"]: добавлено к общей паре")}
-      }
-      var by={},ord=[];
+    pl.items.forEach(function(it){tasks.push({t:t,it:it,n:it.gs.length,lk:it.p.some(function(q){return q.t==="Лек"})?1:0,i:tasks.length})});
+  });
+  tasks.sort(function(a,b){return b.n-a.n||b.lk-a.lk||a.i-b.i});
+  tasks.forEach(function(job){
+    var t=job.t,it=job.it;
+    var fullNeed=it.gs.filter(function(g){
+      var has=S.entries.some(function(e){return e.tc===t.n&&e.s===it.s&&e.g===g});
+      return!has&&tchPlanSig(tchRemaining(t.n,g,it.s,it.p))===tchPlanSig(it.p)
+    });
+    if(fullNeed.length){
+      var jn=tchJoin(t,it,fullNeed);
+      fullNeed.forEach(function(g){if(jn.indexOf(g)<0&&jn.why&&jn.why[g])jfail.push(g+" («"+it.s+"», "+t.n+"): "+jn.why[g])});
+      if(jn.length){jn.forEach(function(g){used[g]=1});cnt++;lines.push(t.n+" — "+it.s+" ["+jn.join(", ")+"]: добавлено к общей паре")}
+    }
+    var by={},ord=[];
+    it.gs.forEach(function(g){
+      var rem=tchRemaining(t.n,g,it.s,it.p);if(!rem.length)return;
+      var k=tchPlanSig(rem);if(!by[k]){by[k]={p:rem,gs:[]};ord.push(k)}by[k].gs.push(g)
+    });
+    if(!ord.length){had++;return}
+    ord.forEach(function(k){
+      var q=tchPlacePartial(by[k].gs,it.s,t.n,by[k].p,0,t.n,forced,used);
+      if(q.placed){cnt++;lines=lines.concat(q.lines)}
+    });
+    if(PLACEMENT_PHASE>=3){
       it.gs.forEach(function(g){
         var rem=tchRemaining(t.n,g,it.s,it.p);if(!rem.length)return;
-        var k=tchPlanSig(rem);if(!by[k]){by[k]={p:rem,gs:[]};ord.push(k)}by[k].gs.push(g)
-      });
-      if(!ord.length){had++;return}
-      ord.forEach(function(k){
-        var q=tchPlacePartial(by[k].gs,it.s,t.n,by[k].p,0,t.n,forced,used);
+        var q=tchPlacePartial([g],it.s,t.n,rem,3,t.n,forced,used);
         if(q.placed){cnt++;lines=lines.concat(q.lines)}
       });
-      if(PLACEMENT_PHASE>=3){
-        it.gs.forEach(function(g){
-          var rem=tchRemaining(t.n,g,it.s,it.p);if(!rem.length)return;
-          var q=tchPlacePartial([g],it.s,t.n,rem,3,t.n,forced,used);
-          if(q.placed){cnt++;lines=lines.concat(q.lines)}
-        });
-        var fail=[];
-        it.gs.forEach(function(g){
-          var rem=tchRemaining(t.n,g,it.s,it.p);if(!rem.length)return;
-          fail.push(g);badList.push({t:t.n,s:it.s,g:g,why:whyFail(g,it.s,t.n,rem)})
-        });
-        if(fail.length)bad.push(t.n+" — «"+it.s+"»: "+fail.join(", "))
-      }
-    })
-  })});
+      var fail=[];
+      it.gs.forEach(function(g){
+        var rem=tchRemaining(t.n,g,it.s,it.p);if(!rem.length)return;
+        fail.push(g);badList.push({t:t.n,s:it.s,g:g,why:whyFail(g,it.s,t.n,rem)})
+      });
+      if(fail.length)bad.push(t.n+" — «"+it.s+"»: "+fail.join(", "))
+    }
+  });
   /* пары, поставленные с нарушением, переставляем в места без нарушений */
   var fixed=0;
   if(forced.length){try{var rr=repairForced(forced,quiet?2500:8000);fixed=rr.fixed;forced=rr.left}catch(e){if(window.console)console.error(e)}}

@@ -119,19 +119,49 @@ function anFill(setD,setSp){
   g.innerHTML='<option value="">— нет —</option>'+(s.value?groupsOf(s.value):[]).map(function(x){return'<option value="'+esc(x)+'">'+esc(s.value===COM?x:x.slice(s.value.length+1))+"</option>"}).join("");keep(g,cg);
   try{anMvFill()}catch(e){}
   try{gdFill()}catch(e){}
+  try{anRenameFill()}catch(e){}
 }
 /* после добавления: обновить все вкладки и фильтр «Расписания» */
 function anRefresh(setD,setSp){
   try{renderR();renderG();renderP()}catch(e){if(window.console)console.error(e)}
   try{sfFill();anFill(setD,setSp);anRenameFill();render()}catch(e){if(window.console)console.error(e)}
 }
+/* ПЕРЕИМЕНОВАНИЕ / ОБЪЕДИНЕНИЕ. Для групп: специальность берётся из поля «Специальность группы» выше (там же, где «Кафедра»),
+   группа выбирается как на вкладке «Расписание» — значки (клик — выбрать) и список номеров; новое название вводится без специальности (11вв → БАУ-11ВВ) */
+function anGNum(g,sp){return(sp&&sp!==COM&&g.indexOf(sp+"-")===0)?g.slice(sp.length+1):g}
+function anSpecKnown(x){x=nrm(x);return REF.d.some(function(d){return(d.specs||[]).indexOf(x)>=0})}
+/* «11вв» → «БАУ-11ВВ»; если вписано полное название («БИС-11вв»), специальность берётся из него */
+function anGName(v){
+  v=String(v||"").replace(/\s+/g," ").trim();if(!v)return"";
+  var sp=$("ans")?$("ans").value:"",pre=sp,m=/^([А-ЯЁA-Za-zа-яё]{1,8})(?:\s*-\s*|\s+)(\d.*)$/.exec(v);
+  if(m&&anSpecKnown(m[1])){pre=nrm(m[1]);v=m[2]}
+  var k=v.indexOf("("),head=k<0?v:v.slice(0,k),tail=k<0?"":v.slice(k);
+  head=nrm(head.replace(/\s+/g,"")).replace(/K/g,"\u041a");/* заглавные; латинские C и K → русские С и К */
+  return(pre&&pre!==COM)?pre+"-"+head+tail:head+tail;
+}
+function anRenameChips(){
+  var w=$("anrgw"),c=$("anrc"),typ=$("anrt").value;if(!w||!c)return;
+  if(typ!=="group"){w.hidden=true;return}
+  var sp=$("ans").value,sel=$("anro").value,l=(sp?groupsOf(sp):GR.filter(function(g){return!isDeleted(g)})).slice().sort(gcmp);
+  w.hidden=false;
+  c.innerHTML=l.length?l.map(function(x){var on=x===sel;return'<span class="chip'+(on?" ok on":"")+'" data-g="'+esc(x)+'" title="Клик — '+(on?"снять выбор":"выбрать группу")+'">'+esc(anGNum(x,sp))+"</span>"}).join(""):'<span class="mu u8">В специальности «'+esc(sp||"—")+'» групп нет.</span>';
+}
+function anRenamePrev(){
+  var el=$("anrp");if(!el)return;
+  if($("anrt").value!=="group"){el.textContent="";return}
+  var v=$("anrn").value.trim();if(!v){el.textContent="";return}
+  var to=anGName(v),ex=GR.filter(function(g){return!isDeleted(g)&&unN(g)===unN(to)})[0];
+  el.textContent="→ "+(ex||to)+(ex?" (такая группа уже есть — можно «Объединить»)":"");
+}
 function anRenameFill(){
-  var typ=$("anrt").value,sel=$("anro"),old=sel.value,a=[];
+  var typ=$("anrt").value,sel=$("anro"),old=sel.value,a=[],isG=typ==="group",sp=$("ans")?$("ans").value:"";
   if(typ==="subject")a=subjAll().slice();
   else if(typ==="teacher")a=REF.t.map(function(t){return t.n}).sort(byn);
-  else a=GR.filter(function(g){return!isDeleted(g)}).slice().sort(gcmp);
-  sel.innerHTML='<option value="">— выбери запись —</option>'+anOpts(a);keep(sel,old);
-  $("anrn").placeholder=typ==="teacher"?"Фамилия И.О. или полное ФИО":typ==="group"?"Полное название группы":"Новое название предмета";
+  else a=(sp?groupsOf(sp):GR.filter(function(g){return!isDeleted(g)})).slice().sort(gcmp);
+  sel.innerHTML='<option value="">— '+(isG?"выбери группу":"выбери запись")+' —</option>'+(isG?a.map(function(x){return'<option value="'+esc(x)+'">'+esc(anGNum(x,sp))+"</option>"}).join(""):anOpts(a));keep(sel,old);
+  $("anrn").placeholder=typ==="teacher"?"Фамилия И.О. или полное ФИО":isG?"Например 11вв"+(sp&&sp!==COM?" ("+sp+"- подставится само)":""):"Новое название предмета";
+  var bm=$("anrm");if(bm)bm.hidden=!isG;
+  anRenameChips();anRenamePrev();
 }
 function anAliasRename(kind,from,to){
   if(typeof unMap!=="function")return;
@@ -190,9 +220,66 @@ function anRenameGroup(from,to){
   try{$("rg").value=to}catch(e){}
   save();gsave();rsave();renderT();renderTS();renderG();refreshAll();anRefresh();return true;
 }
+/* ОБЪЕДИНЕНИЕ: группа from вливается в существующую группу to. Пары переносятся только по тем предметам, которых у to ещё нет (и без наложений);
+   преподаватели, закрепления, нагрузка, выходные дни и название (для будущих импортов выписок) переходят на to, группа from убирается */
+function anMergeGroups(from,to){
+  if(!from||!to||from===to||GR.indexOf(from)<0||GR.indexOf(to)<0)return null;
+  var haveS={},moved=0,skipped=0;
+  S.entries.forEach(function(e){if(e.g===to)haveS[e.s]=1});
+  S.entries.filter(function(e){return e.g===from}).forEach(function(e){
+    if(haveS[e.s]){skipped++;return}
+    var ne=Object.assign({},e,{g:to,parts:e.parts.map(function(x){return{t:x.t,n:x.n,r:x.r}})}),ns=slots(ne);
+    var clash=S.entries.some(function(x){return x.g===to&&x.day===ne.day&&slots(x).some(function(p){return ns.some(function(q){return q.p===p.p})})});
+    if(clash){skipped++;return}
+    S.entries.push(ne);moved++;
+  });
+  function mp(l){return(l||[]).map(function(g){return g===from?to:g}).filter(function(g,i,x){return x.indexOf(g)===i})}
+  REF.t.forEach(function(t){
+    var had=(t.g||[]).indexOf(from)>=0;
+    if(had&&t.g.indexOf(to)<0){t.g.push(to);gSort(t.g);try{spFromGroups(t)}catch(e){}}
+    if(t.tg)Object.keys(t.tg).forEach(function(s){if((t.tg[s]||[]).indexOf(from)>=0){t.tg[s]=mp(t.tg[s]);gSort(t.tg[s])}});
+    if(t.tyg)Object.keys(t.tyg).forEach(function(s){var o=t.tyg[s];if(o&&o[from]!=null){if(o[to]==null)o[to]=o[from];delete o[from]}});
+  });
+  if(REF.sg)Object.keys(REF.sg).forEach(function(s){REF.sg[s]=mp(REF.sg[s])});
+  if(REF.cg)Object.keys(REF.cg).forEach(function(s){var o=REF.cg[s];if(o&&o[from]!=null){if(o[to]==null)o[to]=o[from];delete o[from]}});
+  if(REF.gnd&&REF.gnd[from]&&!REF.gnd[to])REF.gnd[to]=REF.gnd[from];
+  if(GS&&from.indexOf("-")<0)GS.forEach(function(r){r.n=mp(r.n)});
+  if(SF&&SF.g)SF.g=mp(SF.g);
+  if(typeof SFTG!=="undefined"&&SFTG===from)SFTG=to;
+  if(typeof PTG!=="undefined"&&PTG===from)PTG=to;
+  if(S.view==="g:"+from)S.view="g:"+to;
+  if(typeof RLAST!=="undefined"&&RLAST===from)RLAST=to;
+  GDSEL=mp(GDSEL);
+  try{var ga=JSON.parse(localStorage.getItem("groupnamealias1")||"{}")||{};Object.keys(ga).forEach(function(k){if(ga[k]===from)ga[k]=to});ga[from]=to;localStorage.setItem("groupnamealias1",JSON.stringify(ga))}catch(e){}
+  anAliasRename("g",from,to);
+  removeGroup(from);
+  try{syncTeacherGroups(to)}catch(e){}
+  try{$("rg").value=to}catch(e){}
+  save();gsave();rsave();renderT();renderTS();renderG();refreshAll();anRefresh();
+  return{moved:moved,skipped:skipped};
+}
+$("anrm").onclick=async function(){
+  var from=$("anro").value,entered=$("anrn").value.replace(/\s+/g," ").trim();
+  if(!from){anMsg("Выбери группу, которую нужно объединить.",1);return}
+  if(!entered){anMsg("Впиши название группы, с которой объединить (например 11вв) — она уже должна быть в списке.",1);return}
+  var to=anGName(entered),tg=GR.filter(function(g){return!isDeleted(g)&&unN(g)===unN(to)})[0];
+  if(!tg){anMsg("Группы «"+to+"» нет в списке. Объединять можно только с существующей группой; для нового названия нажми «Переименовать».",1);return}
+  if(tg===from){anMsg("Это та же самая группа.",1);return}
+  if(!(await askConfirm("Объединить «"+from+"» с «"+tg+"»?\n\nПреподаватели, закрепления и нагрузка «"+from+"» перейдут к «"+tg+"». Пары перенесутся только по предметам, которых у «"+tg+"» ещё нет. Группа «"+from+"» будет убрана из списка.")))return;
+  var r=anMergeGroups(from,tg);
+  if(!r){anMsg("Не удалось объединить группы.",1);return}
+  $("anrn").value="";anRenameFill();
+  anMsg("«"+from+"» объединена с «"+tg+"»: пар перенесено — "+r.moved+(r.skipped?", пропущено (предмет уже есть или наложение) — "+r.skipped:"")+".");
+};
+$("anrc").addEventListener("click",function(e){
+  var c=e.target.closest(".chip");if(!c)return;var g=c.getAttribute("data-g");if(!g)return;
+  var sel=$("anro");sel.value=(sel.value===g)?"":g;anRenameChips();
+});
+$("anro").addEventListener("change",anRenameChips);
+$("anrn").addEventListener("input",anRenamePrev);
 $("anrt").onchange=anRenameFill;
 $("anra").onclick=function(){
-  var typ=$("anrt").value,from=$("anro").value,input=$("anrn"),entered=input.value.replace(/\s+/g," ").trim(),to=typ==="teacher"?abbr(entered):entered;
+  var typ=$("anrt").value,from=$("anro").value,input=$("anrn"),entered=input.value.replace(/\s+/g," ").trim(),to=typ==="teacher"?abbr(entered):typ==="group"?anGName(entered):entered;
   if(!from){anMsg("Выбери запись, которую нужно переименовать.",1);return}
   if(!entered){anMsg("Впиши новое название.",1);return}
   if(typ==="subject"&&subjAll().some(function(x){return x!==from&&x.toLowerCase()===to.toLowerCase()})){anMsg("Предмет с таким названием уже есть.",1);return}
@@ -200,7 +287,7 @@ $("anra").onclick=function(){
   if(typ==="group"&&GR.some(function(g){return unN(g)===unN(to)})){anMsg("Группа с таким названием уже есть.",1);return}
   var ok=typ==="subject"?anRenameSubject(from,to):typ==="teacher"?anRenameTeacher(from,entered):anRenameGroup(from,to);
   if(!ok){anMsg("Не удалось переименовать запись. Проверь новое название и связанные данные.",1);return}
-  input.value="";anRenameFill();anMsg("«"+from+"» переименовано в «"+(typ==="teacher"?to:entered)+"».");
+  input.value="";anRenameFill();anMsg("«"+from+"» переименовано в «"+(typ==="subject"?entered:to)+"».");
 };
 /* ПЕРЕНОС НА СЛЕДУЮЩИЙ КУРС: БАУ-11ВВ(Шәмкен) → БАУ-21ВВ(Шәмкен); новая группа наследует расписание, преподавателей и закрепления от основной группы нового курса (БАУ-21ВВ, иначе БАУ-21) */
 function anSrc(){return $("ang").value||""}/* значения списка — полные названия групп (БАУ-11ВВ(Шәмкен)) */

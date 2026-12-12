@@ -252,7 +252,20 @@ function loadPlan(rows,N){
     if(c.length===1)return c[0];
     var cd=c.filter(function(t){return t.d===N});return cd.length===1?cd[0]:null;
   }
-  var T={},subj={},subjGr={},freeGr={},addG={},skipG={},usedG={},noteRows=0,used=0,UN=[],unK={};
+  var T={},subj={},subjGr={},freeGr={},addG={},skipG={},usedG={},noteRows=0,used=0,UN=[],unK={},PL={};
+  /* «ГРУППЫ»: параллельные группы потока; записи с часами «(1ч)», «(4 кр-2ч)» не учитываются */
+  function parList(v){
+    var spec="",out=[];
+    String(v==null?"":v).split(/[,;\n]+(?![^()]*\))/).forEach(function(p){
+      p=p.trim().replace(/c/g,"с").replace(/C/g,"С");
+      var m=/^([А-ЯЁA-Zт]{1,5})\s*-?\s*(\d{2})/i.exec(p),n;
+      if(m){spec=m[1];n=m[2]}else{m=/^(\d{2})(?!\d)/.exec(p);if(!m||!spec)return;n=m[1]}
+      var tail=p.slice(m[0].length);if(/\d\s*(ч|кр)/i.test(tail))return;
+      var sf=/^\s*(ск|вв|жд|ат|вг|лк|к|с)(?![а-яё])/i.exec(tail),kz=/^\s*(\(к\)|каз)/i.test(sf?tail.slice(sf[0].length):tail);
+      out.push((spec+"-"+n+(sf?sf[1]:"")+(kz?"к":"")).toLowerCase());
+    });
+    return out;
+  }
   /* то, что в строке не удалось разобрать: kind t — преподаватель, g — группа */
   function addUn(kind,col,text,why,vr,good,r){
     var k=kind+"|"+unN(text),o=unK[k];
@@ -307,6 +320,8 @@ function loadPlan(rows,N){
     /* группа не распознана: пропуск строки */
     if(!good.length){var gTx=String(r[cG]==null?"":r[cG]).replace(/\s+/g," ").trim();if(gTx&&vr.some(function(v){return v.nm}))addUn("g","Группа",gTx.replace(/^группа[\s_]*/i,"").replace(/_+/g," ").trim()||gTx,"не распознано как группа",vr,good,r)}
     names.forEach(function(n0){
+      var tl=findT(n0),tn=tl?tl.n:n0,par=parList(r[cL]);
+      vr.forEach(function(v){if(!v.nm)return;var m=PL[tn+"\u0001"+v.nm]||(PL[tn+"\u0001"+v.nm]={});v.g.forEach(function(g){m[g]=(m[g]||[]).concat(par)})});
       var t=findT(n0),key=t?"t:"+t.n:"n:"+n0,e=T[key]||(T[key]={t:t,n:t?t.n:n0,f:"",s:{},g:{},h:{},sg:{}}),full=names.length===1?fullTeacherName(r[cR]):"";if(full&&!e.f)e.f=full;
       vr.forEach(function(v){
         if(!v.nm)return;
@@ -318,7 +333,7 @@ function loadPlan(rows,N){
     });
   }
   Object.keys(skipG).forEach(function(g){var pg=g.split("-")[0],ko=!!progs[pg];UN.push({kind:"g",col:"ГРУППЫ",text:g,why:ko?"группы нет в списке, программа другой кафедры — пропущена":"специальности «"+pg+"» нет ни у одной кафедры — сначала добавь её",N:N,s:[],g:[],h:{},sg:{},na:!ko})});
-  var P={unmatched:UN,N:N,rows:used,noteRows:noteRows,addGroups:Object.keys(addG),usedGroups:Object.keys(usedG),skipGroups:Object.keys(skipG),subjects:Object.keys(subj),sg:Object.keys(subjGr).reduce(function(o,n){o[n]=Object.keys(subjGr[n]);return o},{}),freeSg:Object.keys(freeGr).reduce(function(o,n){o[n]=Object.keys(freeGr[n]);return o},{}),kzSubjects:Object.keys(subj).filter(function(n){return subj[n].kz&&!subj[n].ru}),ruSubjects:Object.keys(subj).filter(function(n){return subj[n].ru}),cr:{},crConflict:0,T:[]};
+  var P={pl:PL,unmatched:UN,N:N,rows:used,noteRows:noteRows,addGroups:Object.keys(addG),usedGroups:Object.keys(usedG),skipGroups:Object.keys(skipG),subjects:Object.keys(subj),sg:Object.keys(subjGr).reduce(function(o,n){o[n]=Object.keys(subjGr[n]);return o},{}),freeSg:Object.keys(freeGr).reduce(function(o,n){o[n]=Object.keys(freeGr[n]);return o},{}),kzSubjects:Object.keys(subj).filter(function(n){return subj[n].kz&&!subj[n].ru}),ruSubjects:Object.keys(subj).filter(function(n){return subj[n].ru}),cr:{},crConflict:0,T:[]};
   Object.keys(subj).forEach(function(n){
     var ks=Object.keys(subj[n].cr);if(!ks.length)return;
     ks.sort(function(a,b){return subj[n].cr[b]-subj[n].cr[a]});P.cr[n]=+ks[0];if(ks.length>1)P.crConflict++;
@@ -413,6 +428,8 @@ function applyPlan(P){
   if(dept&&!Array.isArray(dept.sj))dept.sj=[];
   P.subjects.forEach(function(x){if(!have[x]){REF.sbj.push(x);have[x]=1}if(dept&&dept.sj.indexOf(x)<0)dept.sj.push(x)});
   REF.sbj.sort(byr);
+  if(!REF.pl)REF.pl={};
+  Object.keys(P.pl||{}).forEach(function(k){var m=REF.pl[k]||(REF.pl[k]={});Object.keys(P.pl[k]).forEach(function(g){m[g]=(m[g]||[]).concat(P.pl[k][g]).filter(function(x,i,a){return a.indexOf(x)===i})})});
   if(!REF.sg)REF.sg={};
   Object.keys(P.sg||{}).forEach(function(n){
     var l=P.keepAll?(REF.sg[n]||[]).slice():[];
@@ -710,7 +727,7 @@ async function autoImportExtracts(){
       source="local:"+dn;
     if(!items.length){vstat("Выписки: в папке «"+dn+"» нет файлов по шаблону выписки");return}
     if(notTpl.length){vstat("Выписки: данные не обновлены — не все Excel-файлы соответствуют шаблону выписки. Пропущены: "+notTpl.join(", "));return}
-    var sig="v10|"+source+"|h"+vypHalfNum()+"|"+sigs.join("|"),prev="";
+    var sig="v11|"+source+"|h"+vypHalfNum()+"|"+sigs.join("|"),prev="";
     try{prev=localStorage.getItem(VSIG_KEY)||""}catch(x){}
     if(prev===sig){var kp={};items.forEach(function(it){var P=loadPlan(it.rows,it.N);if(P)P.subjects.forEach(function(x){kp[x]=1})});vypPrune(kp);vstat("Выписки: папка «"+dn+"», изменений нет (файлов: "+items.length+")");return}
     var ready=[],noDeptN=[];
@@ -733,6 +750,7 @@ async function autoImportExtracts(){
     /* предметы, группы и нагрузка преподавателей берутся ТОЛЬКО из выписок: прежние закрепления сбрасываются (кроме общих предметов кафедры «Социально-гуманитарных дисциплин») */
     if(!REF.sg)REF.sg={};Object.keys(sourceSubjects).forEach(function(s){delete REF.sg[s]});
     REF.t.forEach(function(t){if(soc0&&t.d===SOC_DEPT)return;t.s=[];t.g=[];t.ty={};t.tg={}});
+    REF.pl={};
     ready.forEach(function(x){var P=x.P;P.keepAll=true;P.strict=true;P.subjects.forEach(function(s){keep[s]=1});(P.usedGroups||[]).forEach(function(g){keepG[g]=1});(P.addGroups||[]).forEach(function(g){keepG[g]=1});applyPlan(P);done++;(P.unmatched||[]).forEach(function(u){u.file=x.it.name;unA.push(u)})});
     /* группы, которых нет в выписках, убираются (только если загружены все файлы) */
     var gDrop=0;

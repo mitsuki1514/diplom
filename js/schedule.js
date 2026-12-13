@@ -853,7 +853,7 @@ function compactUp(days){
       if(seen.indexOf(e)>=0||e.start<2||(days&&days.indexOf(e.day)<0))return;
       var unit=list.filter(function(x){return x.day===e.day&&x.start===e.start&&x.tc===e.tc&&x.s===e.s});
       seen.push.apply(seen,unit);
-      var rest=S.entries.filter(function(x){return unit.indexOf(x)<0}),tot=slots(e).length;
+      var rest=S.entries.filter(function(x){return x.day===e.day&&unit.indexOf(x)<0}),tot=slots(e).length;
       for(var st=1;st<e.start;st++){
         if(!placementAllowed(e.day,st,tot))continue;
         var pool=rest.slice(),ok=unit.every(function(x){
@@ -869,7 +869,6 @@ function compactUp(days){
   }
   return moved;
 }
-if($("shiftUp"))$("shiftUp").onclick=function(){var n=compactUp();save();render();$("warn").textContent=n?"Пары сдвинуты вверх: "+n+".":"Сдвигать нечего: свободных мест выше нет или они заняты у преподавателя или аудитории."};
 function removeSlot(ei,day,pair){
   var e=S.entries[ei];if(!e)return;
   var keep=slots(e).filter(function(s){return!(s.d===day&&s.p===pair)});
@@ -956,6 +955,9 @@ function sfRenderTeacher(){
 /* расстановка идёт по РЕАЛ (e.tc), а в паре пишется преподаватель из ПЛАТОН */
 function plShow(e){return(window.plGet&&plGet(e.tc,e.s))||e.tc}
 function render(){
+  if(compactUp())save();/* пары всегда сами сдвигаются вверх на свободные места */
+  /* пустое расписание — «Добавить в расписание», есть хотя бы одна пара — «Перестроить расписание» */
+  $("add").hidden=S.entries.length>0;$("rebuild").hidden=!S.entries.length;
   if(formOn())autoSg();
   if(SF.t||SF.s){sfRenderTeacher();return}
   var anchor=$("gr").value,cell={},have={},flt=sfAny();

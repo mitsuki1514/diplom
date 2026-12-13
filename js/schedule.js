@@ -818,15 +818,6 @@ function moveSlot(sd,sp,dd,dp,mg){
   });
 })();
 $("tb").addEventListener("click",function(e){
-  var pe=e.target.closest(".plEdit");
-  if(pe){
-    var entry=S.entries[+pe.dataset.e];if(!entry)return;
-    var value=window.prompt("Имя преподавателя для пар по предмету «"+entry.s+"» (оставь пустым, чтобы вернуть имя из связи преподавателей):",plShow(entry));
-    if(value===null)return;
-    if(typeof window.plSet!=="function"){askAlert("Редактирование имени преподавателя недоступно.");return}
-    plSet(entry.tc,entry.s,value.trim());
-    render();return;
-  }
   var r=e.target.closest(".rm");
   if(r&&r.dataset.tr){/* таблица преподавателя: убрать пару у всех его групп в этой клетке */
     var tn=r.dataset.t,dd=+r.dataset.d,pp=+r.dataset.p,sb=r.dataset.s;
@@ -837,6 +828,26 @@ $("tb").addEventListener("click",function(e){
     removeSlot(ei,+r.dataset.d,+r.dataset.p);
     compactUp([+r.dataset.d]);save();render();return}
   /* клик по самой карточке больше ничего не удаляет: убирать пару — только крестиком */
+});
+/* двойной клик по фамилии: переименовать преподавателя; число в конце («Чердаков В.И. 305») — номер аудитории */
+$("tb").addEventListener("dblclick",function(ev){
+  var pe=ev.target.closest(".plEdit");if(!pe)return;ev.preventDefault();
+  var entry=S.entries[+pe.dataset.e];if(!entry)return;
+  var cell=S.entries.filter(function(x){return x.tc===entry.tc&&x.s===entry.s&&x.day===entry.day&&x.start===entry.start});
+  var shown=plShow(entry),room=(entry.parts[0]&&entry.parts[0].r)||entry.r||"";
+  var v=window.prompt("Имя преподавателя. Чтобы задать аудиторию, припиши номер после имени, например: "+shown+" 305",shown+(room?" "+room:""));
+  if(v===null)return;v=v.trim();
+  if(v===(shown+(room?" "+room:"")).trim())return;/* ничего не изменили */
+  var m=v.match(/^(.*?)(?:^|[\s,]+)(?:(?:ауд|каб)\.?\s*(\d[\dа-яa-z-]*)|((?:\d{1,2}-)?\d{2,4}[а-яa-z]?))$/i);
+  var name=m?(m[1].trim()||shown):v,nr=m?(m[2]||m[3]):"";
+  if(!m&&room&&v.slice(-room.length-1)===" "+room){name=v.slice(0,-room.length).trim();nr=room}/* прежняя аудитория не числом — не считаем её частью имени */
+  if(v&&(nr||room))cell.forEach(function(x){x.r="";x.parts.forEach(function(q){q.r=nr})});
+  if(!name){if(shown!==entry.tc&&window.plSet)plSet(entry.tc,entry.s,"")}
+  else if(name!==shown){
+    if(shown!==entry.tc)plSet(entry.tc,entry.s,name);
+    else if(!anRenameTeacher(entry.tc,name))askAlert("Не удалось переименовать: такой преподаватель уже есть или его нет в списке.");
+  }
+  save();render();
 });
 function buildParts(group){
   var out=[];
@@ -986,7 +997,7 @@ function render(){
         var it=cell[g+"|"+d+"|"+p],a='data-g="'+esc(g)+'" data-d="'+d+'" data-p="'+(p+1)+'"';
         if(it){var ei=it.ei;
           var cf=TCM[it.e.tc+"|"+d+"|"+(p+1)]>1;
-          h+="<td "+a+'><div class="c'+(cf?" cf":"")+'"'+(cf?' title="Наложение: преподаватель занят в это время в другой группе"':"")+' draggable="true" data-e="'+ei+'" '+a+'><span class="rm noprint" data-e="'+ei+'" '+a+' title="Убрать эту пару">×</span>'+esc(it.e.s)+" ("+TYA[it.t]+")"+"<i><span class=\"plEdit\" data-e=\""+ei+"\" style=\"cursor:text;border-bottom:1px dotted currentColor\" title=\"Изменить отображаемое имя преподавателя для этого предмета\">"+esc(plShow(it.e))+"</span>"+(it.r?" <b>"+esc(it.r)+"</b>":"")+"</i></div></td>";
+          h+="<td "+a+'><div class="c'+(cf?" cf":"")+'"'+(cf?' title="Наложение: преподаватель занят в это время в другой группе"':"")+' draggable="true" data-e="'+ei+'" '+a+'><span class="rm noprint" data-e="'+ei+'" '+a+' title="Убрать эту пару">×</span>'+esc(it.e.s)+" ("+TYA[it.t]+")"+"<i><span class=\"plEdit\" data-e=\""+ei+"\" style=\"cursor:text;border-bottom:1px dotted currentColor\" title=\"Двойной клик — переименовать; номер после имени станет аудиторией\">"+esc(plShow(it.e))+"</span>"+(it.r?" <b>"+esc(it.r)+"</b>":"")+"</i></div></td>";
         }else h+="<td "+a+"></td>";
       });
       h+=FILL(nf,"<td></td>")+"</tr>";

@@ -413,7 +413,9 @@ function pickTime(gs,s,tc,p,tot,used,lo,hi,soft){
       var lecB=p.length&&p[0].t==="Лек"?d*60+st:0;
        var satPriority=satNeed?(d===satDay?-50000:50000):0;
       var sc=load*100+gap+lecB+(same?150:0)+near+(d>soft?200:0)-(join?(RELAX>=1?20000:2000):0)+ovl*5000+satPriority+(ex>0?ex*400:0)+(RELAX>=3&&(nd.indexOf(d)>=0||gs.some(function(g){return gOff(g,d)}))?20000:0);
-      var tier=satNeed?(d===satDay?(st+tot-1<=5?0:2):1):(d===satDay?1:0);
+      /* сначала каждый день добирается до 5 пар: раньше всего суббота и общие пары, потом самый заполненный из неполных дней; 6-я пара и дальше — когда до 5 добрать негде */
+      var over=load+tot>5||st+tot-1>5;
+      var tier=(satNeed&&d===satDay&&st+tot-1<=5)?-2:join?-1:over?1000+load*10+d:(5-load)*10+d;
       if(tier<bestTier||(tier===bestTier&&sc<best)){bestTier=tier;best=sc;cand=[]}
       if(tier===bestTier&&sc===best)cand.push({d:d,st:st});
     }
@@ -1406,7 +1408,7 @@ function rpScore(U,d,st,tot){
   var sc=0,e0=U[0];
   U.forEach(function(e){
     var o=dayOcc(e.g,d),n=Object.keys(o).length;
-    sc+=n*100+((n&&!(o[st-1]||o[st+tot]))?1:0)+(!n&&st>3?1:0);
+    sc+=(n<5?5-n:10+n)*100+((n&&!(o[st-1]||o[st+tot]))?1:0)+(!n&&st>3?1:0);
     if(S.entries.some(function(x){return x.g===e.g&&x.s===e0.s&&x.day===d}))sc+=150;
   });
   return sc+_RT*Math.random()*200;

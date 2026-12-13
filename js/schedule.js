@@ -765,6 +765,7 @@ function moveSlot(sd,sp,dd,dp,mg){
     for(var i=0;i<placed.length;i++){var m=conflict(placed[i]);if(m){err=m;break}S.entries.push(placed[i])}
   }
   if(err){S.entries=bak;w.textContent="Не получилось переместить: "+err;askAlert(w.textContent);return}
+  if(sd!==dd)compactUp([sd]);
   mergeAdj(S.entries,gl);
   w.textContent=swapped?"Пары поменялись местами.":"Пара перенесена.";
   save();render();
@@ -830,11 +831,11 @@ $("tb").addEventListener("click",function(e){
   if(r&&r.dataset.tr){/* таблица преподавателя: убрать пару у всех его групп в этой клетке */
     var tn=r.dataset.t,dd=+r.dataset.d,pp=+r.dataset.p,sb=r.dataset.s;
     for(var i=S.entries.length-1;i>=0;i--){var en=S.entries[i];if(en.tc===tn&&en.s===sb&&en.day===dd&&slots(en).some(function(x){return x.p===pp}))removeSlot(i,dd,pp)}
-    save();render();return}
+    compactUp([dd]);save();render();return}
   if(r){
     var ei=+r.dataset.e;
     removeSlot(ei,+r.dataset.d,+r.dataset.p);
-    save();render();return}
+    compactUp([+r.dataset.d]);save();render();return}
   /* клик по самой карточке больше ничего не удаляет: убирать пару — только крестиком */
 });
 function buildParts(group){
@@ -842,6 +843,33 @@ function buildParts(group){
   group.forEach(function(s){var l=out[out.length-1];if(l&&l.t===s.t&&l.r===s.r)l.n++;else out.push({t:s.t,n:1,r:s.r})});
   return out;
 }
+/* сдвиг пар вверх на свободные места; общая лекция переезжает у всех групп сразу; days — какие дни (без него все) */
+function compactUp(days){
+  var moved=0,again=true,guard=0;
+  while(again&&guard++<8){
+    again=false;
+    var list=S.entries.slice().sort(function(a,b){return a.day-b.day||a.start-b.start}),seen=[];
+    list.forEach(function(e){
+      if(seen.indexOf(e)>=0||e.start<2||(days&&days.indexOf(e.day)<0))return;
+      var unit=list.filter(function(x){return x.day===e.day&&x.start===e.start&&x.tc===e.tc&&x.s===e.s});
+      seen.push.apply(seen,unit);
+      var rest=S.entries.filter(function(x){return unit.indexOf(x)<0}),tot=slots(e).length;
+      for(var st=1;st<e.start;st++){
+        if(!placementAllowed(e.day,st,tot))continue;
+        var pool=rest.slice(),ok=unit.every(function(x){
+          /* не перепрыгиваем через занятие того же предмета: порядок лекция → практика сохраняется */
+          if(rest.some(function(y){return y.g===x.g&&y.s===x.s&&y.day===x.day&&y.start>=st&&y.start<x.start}))return false;
+          var ne=Object.assign({},x,{start:st});
+          if(conflict(ne,pool))return false;
+          pool.push(ne);return true;
+        });
+        if(ok){unit.forEach(function(x){x.start=st});moved+=unit.length;again=true;break}
+      }
+    });
+  }
+  return moved;
+}
+if($("shiftUp"))$("shiftUp").onclick=function(){var n=compactUp();save();render();$("warn").textContent=n?"Пары сдвинуты вверх: "+n+".":"Сдвигать нечего: свободных мест выше нет или они заняты у преподавателя или аудитории."};
 function removeSlot(ei,day,pair){
   var e=S.entries[ei];if(!e)return;
   var keep=slots(e).filter(function(s){return!(s.d===day&&s.p===pair)});

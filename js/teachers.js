@@ -194,7 +194,7 @@ function tchBuild(list,only,silent){
     if(!r.forced.length||Date.now()-t0>25000)break;
   }
   S.entries=JSON.parse(bestS);
-  save();render();
+  compactUp();save();render();
   var res=best.r;res.tries=n;
   if(res.badList.length&&!silent)showUnplaced(res.badList,function(){tchRebuild(list,only)});
   return res;
@@ -431,6 +431,7 @@ function moveTSlot(tn,sd,sp,dd,dp,sb){
     for(var i=0;i<placed.length;i++){var m=conflict(placed[i]);if(m){err=m;break}S.entries.push(placed[i])}
   }
   if(err){S.entries=bak;tmsg("Не получилось переместить: "+err,true);askAlert("Не получилось переместить: "+err);return}
+  if(sd!==dd)compactUp([sd]);
   mergeAdj(S.entries,gl);
   save();render();
   tmsg(b.length?"Пары поменялись местами.":"Пара перенесена.");

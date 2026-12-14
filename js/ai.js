@@ -54,7 +54,19 @@
     "Не заявляй, что действие уже выполнено: приложение сначала покажет его для подтверждения."
   ].join("\n");
 
-  function status(text,kind){var e=el("aiStatus");if(!e)return;e.textContent=String(text).replace(/Gemini/g,NAME);e.className="mu"+(kind?" ai-status-"+kind:"")}
+  function status(text,kind){var e=el("aiStatus");if(!e)return;e.textContent=String(text).replace(/Gemini/g,NAME);e.className="mu"+(kind?" ai-status-"+kind:"");syncUi()}
+  /* кнопка под полем ввода: «Подключить» или название подключённой модели */
+  function syncUi(){
+    var e=el("aiStatus"),b=el("aiModelBtn"),d=el("aiDlgStatus");if(!e)return;
+    if(d){d.textContent=e.textContent;d.className=e.className}
+    e.hidden=/^Подключено/.test(e.textContent);
+    if(!b)return;b.textContent=ready?"":"Подключить";
+    if(ready){var m=document.createElement("b"),n=document.createElement("span");m.textContent=MODEL;n.className="mu";n.textContent=" "+NAME.replace(" (локально)","");b.appendChild(m);b.appendChild(n)}
+  }
+  function openDlg(warn){
+    var d=el("aiDlg");if(!d||d.open)return;
+    el("aiDlgTitle").textContent=warn?"Сначала нужно подключить модель":"Подключение модели";d.showModal();
+  }
   function msg(kind,text){var log=el("aiLog"),n;if(!log)return;var hint=log.querySelector(".ai-note");if(hint)hint.remove();n=document.createElement("div");n.className="ai-msg "+kind;n.textContent=text;log.appendChild(n);log.scrollTop=log.scrollHeight;return n}
   function clearLog(){var log=el("aiLog");if(!log)return;log.innerHTML='<div class="ai-note">Примеры: «Перенеси пару преподавателя X с субботы 3 на пятницу 2»; «Переименуй преподавателя X в Y»; «Установи предмету X максимум 3 пары в день».</div>';turns=[];pending=null}
   function lower(s){return String(s||"").toLocaleLowerCase("ru-RU")}
@@ -112,7 +124,7 @@
     var inp=el("aiKey"),typed=inp?String(inp.value||"").trim():"";
     if(typed&&typed!==getKey()&&!setKey(typed))status("Ключ принят на эту сессию, но браузер не дал его сохранить.","bad");
     if(!MODEL||!API){ready=false;status("Укажи название модели (для «Другой» — и адрес API).","bad");return Promise.resolve(false)}
-    if(!hasKey()){ready=false;status("Введи API-ключ Gemini и нажми «Проверить подключение».","bad");return Promise.resolve(false)}
+    if(!hasKey()){ready=false;status("Введи API-ключ Gemini и нажми «Подключить».","bad");return Promise.resolve(false)}
     status("Проверяю ключ Gemini…");
     return (PROV==="gemini"?fetchJson("/models/"+MODEL,null,10000):generate({systemInstruction:{parts:[{text:"Ответь: ok"}]},contents:[{role:"user",parts:[{text:"ok"}]}]},"",30000)).then(function(){
       ready=true;status("Подключено · "+MODEL+" · Gemini API · ai.js v5","ok");return true;
@@ -259,12 +271,12 @@
     var f=found[0],plan=validateAction({type:f.k==="t"?"rename_teacher":f.k==="g"?"rename_group":"rename_subject",from:f.v,to:to});
     return plan.error?{error:plan.error}:{plan:plan};
   }
-  function ask(){
+  function ask(){if(!ready&&String(el("aiPrompt").value||"").trim()){openDlg(true);return}
     var input=el("aiPrompt"),question=String(input.value||"").trim();if(!question||busy)return;
     if(pending){msg("assistant","Сначала примени или отклони текущее предложение.");return}
     var qr=quickRename(question);
     if(qr){input.value="";msg("user",question);if(qr.error)msg("assistant",qr.error);else showPlan(qr.plan,"");return}
-    if(!hasKey()||!MODEL||!API){msg("assistant","Сначала укажи модель и API-ключ в поле выше и нажми «Проверить подключение».");return}
+    if(!hasKey()||!MODEL||!API){msg("assistant","Сначала укажи модель и API-ключ в поле выше и нажми «Подключить».");return}
     var context=makeContext(question);if(context.error){msg("assistant",context.error);return}
     input.value="";msg("user",question);busy=true;el("aiSend").disabled=true;status("Модель готовит предложение…");
     var t0=Date.now(),tick=setInterval(function(){status("Модель готовит предложение… "+Math.round((Date.now()-t0)/1000)+" с")},1000);
@@ -321,8 +333,24 @@
     ui.onchange=function(){ls("ai_url_"+PROV,ui.value.trim());show()};
     key.onchange=function(){setKey(key.value.trim())};
     show();
+    /* настройки подключения — в отдельном окне */
+    var d=document.createElement("dialog");d.id="aiDlg";
+    d.style.cssText="width:min(640px,92vw);border:1px solid var(--bd);border-radius:12px;padding:18px;background:var(--card);color:var(--tx)";
+    d.innerHTML='<h3 id="aiDlgTitle" style="margin:0 0 12px"></h3>';
+    var stat=el("aiStatus"),clr=el("aiClear"),help=document.querySelector(".ai-help"),small="padding:4px 10px;font-size:13px";
+    var bar=document.createElement("div");bar.style.cssText="display:flex;align-items:center;gap:10px;flex:0 0 auto;margin-top:8px";
+    var mb=document.createElement("button");mb.type="button";mb.id="aiModelBtn";mb.className="g";mb.style.cssText=small+";margin-left:auto";mb.onclick=function(){openDlg(false)};
+    clr.style.cssText=small;bar.appendChild(clr);bar.appendChild(stat);bar.appendChild(mb);
+    el("aiPrompt").parentNode.parentNode.appendChild(bar);
+    d.appendChild(row);if(help)d.appendChild(help);
+    var ds=document.createElement("div");ds.id="aiDlgStatus";ds.style.margin="10px 0";d.appendChild(ds);
+    var x=document.createElement("button");x.type="button";x.className="g";x.textContent="Закрыть";x.onclick=function(){d.close()};d.appendChild(x);
+    document.body.appendChild(d);
+    el("aiConnect").textContent="Подключить";
+    el("aiPrompt").addEventListener("input",function(){if(!ready&&this.value)openDlg(true)});
+    syncUi();
   })();
-  el("aiConnect").onclick=function(){connect()};
+  el("aiConnect").onclick=function(){connect().then(function(ok){var d=el("aiDlg");if(ok&&d&&d.open){d.close();el("aiPrompt").focus()}})};
   if(el("aiForget"))el("aiForget").onclick=function(){setKey("");ready=false;var inp=el("aiKey");if(inp)inp.value="";status("Ключ удалён из этого браузера.")};
   el("aiClear").onclick=clearLog;
   el("aiSend").onclick=ask;

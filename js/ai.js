@@ -3,15 +3,16 @@
   "use strict";
   var MODEL="gemini-3.8-flash",API="https://generativelanguage.googleapis.com/v1beta",KEY_STORE="ai_gemini_key",MAX_ENTRIES=400;
   /* провайдеры: название, адрес, модель по умолчанию. Все, кроме Gemini и Claude, работают по формату OpenAI */
-  var PROVIDERS={gemini:["Gemini",API,MODEL],openai:["OpenAI","https://api.openai.com/v1",""],claude:["Claude","https://api.anthropic.com/v1","claude-sonnet-5-5"],openrouter:["OpenRouter","https://openrouter.ai/api/v1",""],deepseek:["DeepSeek","https://api.deepseek.com",""],groq:["Groq","https://api.groq.com/openai/v1",""],custom:["Другой","",""]};
+  var PROVIDERS={gemini:["Gemini",API,MODEL],openai:["OpenAI","https://api.openai.com/v1",""],claude:["Claude","https://api.anthropic.com/v1","claude-sonnet-5-5"],openrouter:["OpenRouter","https://openrouter.ai/api/v1",""],deepseek:["DeepSeek","https://api.deepseek.com",""],groq:["Groq","https://api.groq.com/openai/v1",""],custom:["Другой","",""],ollama:["Ollama (локально)","http://localhost:11434/v1","qwen3.5:9b"],lmstudio:["LM Studio (локально)","http://localhost:1234/v1",""]};
+  function isLocal(){return PROV==="ollama"||PROV==="lmstudio"}
   var PROV="gemini",NAME="Gemini";
   function ls(k,v){try{if(v===undefined)return localStorage.getItem(k)||"";localStorage.setItem(k,v)}catch(e){}return ""}
   function use(p){
     PROV=PROVIDERS[p]?p:"gemini";var c=PROVIDERS[PROV];NAME=c[0];
-    MODEL=ls("ai_model_"+PROV)||c[2];API=PROV==="custom"?ls("ai_url_custom").replace(/\/+$/,""):c[1];
+    MODEL=ls("ai_model_"+PROV)||c[2];API=PROV==="custom"||isLocal()?(ls("ai_url_"+PROV)||c[1]).replace(/\/+$/,""):c[1];
     KEY_STORE=PROV==="gemini"?"ai_gemini_key":"ai_key_"+PROV;
   }
-  function hasKey(){return PROV==="custom"||!!getKey()}
+  function hasKey(){return PROV==="custom"||isLocal()||!!getKey()}
   function authHeaders(){
     var k=getKey();
     if(PROV==="gemini")return{"x-goog-api-key":k};
@@ -21,6 +22,7 @@
   /* запрос составлен в формате Gemini; для других переводим туда и обратно */
   function generate(body,path,ms){
     if(PROV==="gemini")return fetchJson(path,body,ms);
+    if(isLocal())ms=600000;/* локальная модель на обычном компьютере отвечает долго */
     var sys=body.systemInstruction.parts[0].text,cl=PROV==="claude",list=body.contents.map(function(x){return{role:x.role==="model"?"assistant":"user",content:x.parts[0].text}});
     var req=cl?{model:MODEL,max_tokens:4096,system:sys,messages:list}:{model:MODEL,messages:[{role:"system",content:sys}].concat(list)};
     return fetchJson(cl?"/messages":"/chat/completions",req,ms).then(function(d){
@@ -114,7 +116,7 @@
     status("Проверяю ключ Gemini…");
     return (PROV==="gemini"?fetchJson("/models/"+MODEL,null,10000):generate({systemInstruction:{parts:[{text:"Ответь: ok"}]},contents:[{role:"user",parts:[{text:"ok"}]}]},"",30000)).then(function(){
       ready=true;status("Подключено · "+MODEL+" · Gemini API · ai.js v5","ok");return true;
-    }).catch(function(e){ready=false;status(e&&e.name==="AbortError"?"Нет ответа от Gemini. Проверь интернет.":(e.message||"Не удалось проверить ключ."),"bad");return false});
+    }).catch(function(e){ready=false;if(isLocal()&&e&&e.name==="TypeError"){status("Нет связи с "+NAME+". Проверь, что программа запущена и разрешает запросы с этого сайта.","bad");return false}status(e&&e.name==="AbortError"?"Нет ответа от Gemini. Проверь интернет.":(e.message||"Не удалось проверить ключ."),"bad");return false});
   }
   function dayIndex(s){return typeof s==="number"?s:DN.indexOf(String(s||""))}
   function clone(v){return JSON.parse(JSON.stringify(v))}
@@ -287,7 +289,7 @@
       turns.push({role:"user",content:question},{role:"assistant",content:content});if(turns.length>8)turns=turns.slice(-8);
       if(reply.action){var plan=validateAction(reply.action);if(plan.error){msg("assistant",(answer?answer+"\n\n":"")+plan.error)}else showPlan(plan,answer)}else msg("assistant",answer||"Нужно уточнить запрос: укажи конкретную группу, предмет или преподавателя.");
       status("Подключено · "+MODEL+" · Gemini API · ai.js v5","ok");
-    }).catch(function(e){var m=e&&e.name==="AbortError"?"Gemini не ответил за 2 минуты. Повтори запрос; если повторится — открой F12 → Network и посмотри статус запроса generateContent.":(e.message||"Ошибка запроса к Gemini.");msg("assistant",m.replace(/Gemini/g,NAME)+"\nПроверь API-ключ и подключение к интернету.");status("Ошибка запроса к Gemini","bad");
+    }).catch(function(e){var m=e&&e.name==="AbortError"?"Gemini не ответил вовремя. Повтори запрос; если повторится — открой F12 → Network и посмотри статус запроса generateContent.":(e.message||"Ошибка запроса к Gemini.");msg("assistant",m.replace(/Gemini/g,NAME)+"\nПроверь API-ключ и подключение к интернету.");status("Ошибка запроса к Gemini","bad");
     }).finally(function(){clearInterval(tick);busy=false;el("aiSend").disabled=false;input.focus()});
   }
   (function(){
@@ -297,8 +299,18 @@
     Object.keys(PROVIDERS).forEach(function(p){sel.add(new Option(PROVIDERS[p][0],p))});
     field("Провайдер",sel);field("Модель",mi);var ul=field("Адрес API",ui);
     mi.placeholder="название модели";ui.placeholder="https://…/v1";
+    var dl=document.createElement("datalist");dl.id="aiModels";row.appendChild(dl);mi.setAttribute("list","aiModels");
+    /* список установленных локальных моделей берём у самой программы */
+    function listModels(){
+      dl.innerHTML="";if(!isLocal())return;var asked=PROV;
+      fetchJson("/models",null,5000).then(function(d){
+        if(asked!==PROV)return;var ids=(d.data||[]).map(function(x){return x.id});
+        ids.forEach(function(id){dl.appendChild(new Option(id,id))});
+        if(!MODEL&&ids[0]){MODEL=mi.value=ids[0];ls("ai_model_"+PROV,MODEL)}
+      }).catch(function(){});
+    }
     function show(){
-      use(sel.value);ready=false;turns=[];mi.value=MODEL;ui.value=API;ul.hidden=PROV!=="custom";
+      use(sel.value);ready=false;turns=[];mi.value=MODEL;ui.value=API;ul.hidden=PROV!=="custom"&&!isLocal();before.hidden=isLocal();listModels();
       key.value=getKey();key.placeholder=PROV==="gemini"?"AIza…":"ключ провайдера";
       var h=document.querySelector(".ai-help");if(h)h.hidden=PROV!=="gemini";
       status("Выбран "+NAME+". Нажми «Проверить подключение».");
@@ -306,7 +318,7 @@
     sel.value=ls("ai_provider")||"gemini";
     sel.onchange=function(){ls("ai_provider",sel.value);show()};
     mi.onchange=function(){ls("ai_model_"+PROV,mi.value.trim());show()};
-    ui.onchange=function(){ls("ai_url_custom",ui.value.trim());show()};
+    ui.onchange=function(){ls("ai_url_"+PROV,ui.value.trim());show()};
     key.onchange=function(){setKey(key.value.trim())};
     show();
   })();

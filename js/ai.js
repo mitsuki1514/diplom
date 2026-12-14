@@ -55,7 +55,7 @@
   ].join("\n");
 
   function status(text,kind){var e=el("aiStatus");if(!e)return;e.textContent=String(text).replace(/Gemini/g,NAME);e.className="mu"+(kind?" ai-status-"+kind:"")}
-  function msg(kind,text){var log=el("aiLog"),n;if(!log)return;n=document.createElement("div");n.className="ai-msg "+kind;n.textContent=text;log.appendChild(n);log.scrollTop=log.scrollHeight;return n}
+  function msg(kind,text){var log=el("aiLog"),n;if(!log)return;var hint=log.querySelector(".ai-note");if(hint)hint.remove();n=document.createElement("div");n.className="ai-msg "+kind;n.textContent=text;log.appendChild(n);log.scrollTop=log.scrollHeight;return n}
   function clearLog(){var log=el("aiLog");if(!log)return;log.innerHTML='<div class="ai-note">Примеры: «Перенеси пару преподавателя X с субботы 3 на пятницу 2»; «Переименуй преподавателя X в Y»; «Установи предмету X максимум 3 пары в день».</div>';turns=[];pending=null}
   function lower(s){return String(s||"").toLocaleLowerCase("ru-RU")}
   function includesName(q,s){s=lower(s);return s.length>2&&q.indexOf(s)>=0}

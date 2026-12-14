@@ -297,7 +297,7 @@
     function field(text,node){var l=document.createElement("label");l.className="f u21";l.appendChild(document.createTextNode(text));node.className="cbi";l.appendChild(node);row.insertBefore(l,before);return l}
     var sel=document.createElement("select"),mi=document.createElement("input"),ui=document.createElement("input");
     Object.keys(PROVIDERS).forEach(function(p){sel.add(new Option(PROVIDERS[p][0],p))});
-    field("Провайдер",sel);field("Модель",mi);var ul=field("Адрес API",ui);
+    field("",sel);sel.setAttribute("aria-label","Провайдер");field("Модель",mi);var ul=field("Адрес API",ui);
     mi.placeholder="название модели";ui.placeholder="https://…/v1";
     var dl=document.createElement("datalist");dl.id="aiModels";row.appendChild(dl);mi.setAttribute("list","aiModels");
     /* список установленных локальных моделей берём у самой программы */
@@ -313,7 +313,7 @@
       use(sel.value);ready=false;turns=[];mi.value=MODEL;ui.value=API;ul.hidden=PROV!=="custom"&&!isLocal();before.hidden=isLocal();listModels();
       key.value=getKey();key.placeholder=PROV==="gemini"?"AIza…":"ключ провайдера";
       var h=document.querySelector(".ai-help");if(h)h.hidden=PROV!=="gemini";
-      status("Выбран "+NAME+". Нажми «Проверить подключение».");
+      status("");
     }
     sel.value=ls("ai_provider")||"gemini";
     sel.onchange=function(){ls("ai_provider",sel.value);show()};

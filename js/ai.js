@@ -2,6 +2,33 @@
 (function(){
   "use strict";
   var MODEL="gemini-3.8-flash",API="https://generativelanguage.googleapis.com/v1beta",KEY_STORE="ai_gemini_key",MAX_ENTRIES=400;
+  /* провайдеры: название, адрес, модель по умолчанию. Все, кроме Gemini и Claude, работают по формату OpenAI */
+  var PROVIDERS={gemini:["Gemini",API,MODEL],openai:["OpenAI","https://api.openai.com/v1",""],claude:["Claude","https://api.anthropic.com/v1","claude-sonnet-5-5"],openrouter:["OpenRouter","https://openrouter.ai/api/v1",""],deepseek:["DeepSeek","https://api.deepseek.com",""],groq:["Groq","https://api.groq.com/openai/v1",""],custom:["Другой","",""]};
+  var PROV="gemini",NAME="Gemini";
+  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k)||"";localStorage.setItem(k,v)}catch(e){}return ""}
+  function use(p){
+    PROV=PROVIDERS[p]?p:"gemini";var c=PROVIDERS[PROV];NAME=c[0];
+    MODEL=ls("ai_model_"+PROV)||c[2];API=PROV==="custom"?ls("ai_url_custom").replace(/\/+$/,""):c[1];
+    KEY_STORE=PROV==="gemini"?"ai_gemini_key":"ai_key_"+PROV;
+  }
+  function hasKey(){return PROV==="custom"||!!getKey()}
+  function authHeaders(){
+    var k=getKey();
+    if(PROV==="gemini")return{"x-goog-api-key":k};
+    if(PROV==="claude")return{"x-api-key":k,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"};
+    return k?{"Authorization":"Bearer "+k}:{};
+  }
+  /* запрос составлен в формате Gemini; для других переводим туда и обратно */
+  function generate(body,path,ms){
+    if(PROV==="gemini")return fetchJson(path,body,ms);
+    var sys=body.systemInstruction.parts[0].text,cl=PROV==="claude",list=body.contents.map(function(x){return{role:x.role==="model"?"assistant":"user",content:x.parts[0].text}});
+    var req=cl?{model:MODEL,max_tokens:4096,system:sys,messages:list}:{model:MODEL,messages:[{role:"system",content:sys}].concat(list)};
+    return fetchJson(cl?"/messages":"/chat/completions",req,ms).then(function(d){
+      var t=cl?(d.content||[]).filter(function(x){return x.type==="text"}).map(function(x){return x.text}).join(""):d.choices&&d.choices[0]&&d.choices[0].message.content||"";
+      t=t.replace(/<think>[\s\S]*?<\/think>/g,"");var j=t.match(/\{[\s\S]*\}/);
+      return{candidates:[{content:{parts:[{text:j?j[0]:t}]}}]};
+    });
+  }
   var ready=false,busy=false,pending=null,turns=[];
   if(window.console)console.log("[ИИ-помощник] ai.js v5 (Gemini) загружен");
   var el=function(id){return document.getElementById(id)};
@@ -25,7 +52,7 @@
     "Не заявляй, что действие уже выполнено: приложение сначала покажет его для подтверждения."
   ].join("\n");
 
-  function status(text,kind){var e=el("aiStatus");if(!e)return;e.textContent=text;e.className="mu"+(kind?" ai-status-"+kind:"")}
+  function status(text,kind){var e=el("aiStatus");if(!e)return;e.textContent=String(text).replace(/Gemini/g,NAME);e.className="mu"+(kind?" ai-status-"+kind:"")}
   function msg(kind,text){var log=el("aiLog"),n;if(!log)return;n=document.createElement("div");n.className="ai-msg "+kind;n.textContent=text;log.appendChild(n);log.scrollTop=log.scrollHeight;return n}
   function clearLog(){var log=el("aiLog");if(!log)return;log.innerHTML='<div class="ai-note">Примеры: «Перенеси пару преподавателя X с субботы 3 на пятницу 2»; «Переименуй преподавателя X в Y»; «Установи предмету X максимум 3 пары в день».</div>';turns=[];pending=null}
   function lower(s){return String(s||"").toLocaleLowerCase("ru-RU")}
@@ -67,7 +94,7 @@
   }
   function fetchJson(path,body,timeoutMs){
     var c=window.AbortController?new AbortController():null,t=setTimeout(function(){if(c)c.abort()},timeoutMs||15000),
-        opts={method:body?"POST":"GET",signal:c?c.signal:undefined,headers:{"x-goog-api-key":getKey()}};
+        opts={method:body?"POST":"GET",signal:c?c.signal:undefined,headers:authHeaders()};
     if(body){opts.headers["Content-Type"]="application/json";opts.body=JSON.stringify(body)}
     return fetch(API+path,opts).then(function(r){
       if(r.ok)return r.json();
@@ -82,9 +109,10 @@
     if(busy)return Promise.resolve(false);
     var inp=el("aiKey"),typed=inp?String(inp.value||"").trim():"";
     if(typed&&typed!==getKey()&&!setKey(typed))status("Ключ принят на эту сессию, но браузер не дал его сохранить.","bad");
-    if(!getKey()){ready=false;status("Введи API-ключ Gemini и нажми «Проверить Gemini».","bad");return Promise.resolve(false)}
+    if(!MODEL||!API){ready=false;status("Укажи название модели (для «Другой» — и адрес API).","bad");return Promise.resolve(false)}
+    if(!hasKey()){ready=false;status("Введи API-ключ Gemini и нажми «Проверить подключение».","bad");return Promise.resolve(false)}
     status("Проверяю ключ Gemini…");
-    return fetchJson("/models/"+MODEL,null,10000).then(function(){
+    return (PROV==="gemini"?fetchJson("/models/"+MODEL,null,10000):generate({systemInstruction:{parts:[{text:"Ответь: ok"}]},contents:[{role:"user",parts:[{text:"ok"}]}]},"",30000)).then(function(){
       ready=true;status("Подключено · "+MODEL+" · Gemini API · ai.js v5","ok");return true;
     }).catch(function(e){ready=false;status(e&&e.name==="AbortError"?"Нет ответа от Gemini. Проверь интернет.":(e.message||"Не удалось проверить ключ."),"bad");return false});
   }
@@ -234,7 +262,7 @@
     if(pending){msg("assistant","Сначала примени или отклони текущее предложение.");return}
     var qr=quickRename(question);
     if(qr){input.value="";msg("user",question);if(qr.error)msg("assistant",qr.error);else showPlan(qr.plan,"");return}
-    if(!getKey()){msg("assistant","Сначала введи API-ключ Gemini в поле выше и нажми «Проверить Gemini».");return}
+    if(!hasKey()||!MODEL||!API){msg("assistant","Сначала укажи модель и API-ключ в поле выше и нажми «Проверить подключение».");return}
     var context=makeContext(question);if(context.error){msg("assistant",context.error);return}
     input.value="";msg("user",question);busy=true;el("aiSend").disabled=true;status("Модель готовит предложение…");
     var t0=Date.now(),tick=setInterval(function(){status("Модель готовит предложение… "+Math.round((Date.now()-t0)/1000)+" с")},1000);
@@ -243,9 +271,9 @@
     var userPayload={request:question,current_data:context};contents.push({role:"user",parts:[{text:JSON.stringify(userPayload)}]});
     var body={systemInstruction:{parts:[{text:systemPrompt}]},contents:contents,generationConfig:{maxOutputTokens:4096,responseMimeType:"application/json",thinkingConfig:{thinkingLevel:"low"}}};
     var path="/models/"+MODEL+":generateContent";
-    fetchJson(path,body,120000).catch(function(e){
+    generate(body,path,120000).catch(function(e){
       /* если модель не поддерживает выбранный уровень размышлений — повторяем без него */
-      if(e&&e.status===400&&/thinking/i.test(e.message||"")){delete body.generationConfig.thinkingConfig;return fetchJson(path,body,120000)}
+      if(e&&e.status===400&&/thinking/i.test(e.message||"")){delete body.generationConfig.thinkingConfig;return generate(body,path,120000)}
       throw e;
     }).then(function(data){
       if(window.console)console.log("[ИИ-помощник v5] ответ Gemini за "+Math.round((Date.now()-t0)/1000)+" с:",data);
@@ -259,10 +287,29 @@
       turns.push({role:"user",content:question},{role:"assistant",content:content});if(turns.length>8)turns=turns.slice(-8);
       if(reply.action){var plan=validateAction(reply.action);if(plan.error){msg("assistant",(answer?answer+"\n\n":"")+plan.error)}else showPlan(plan,answer)}else msg("assistant",answer||"Нужно уточнить запрос: укажи конкретную группу, предмет или преподавателя.");
       status("Подключено · "+MODEL+" · Gemini API · ai.js v5","ok");
-    }).catch(function(e){var m=e&&e.name==="AbortError"?"Gemini не ответил за 2 минуты. Повтори запрос; если повторится — открой F12 → Network и посмотри статус запроса generateContent.":(e.message||"Ошибка запроса к Gemini.");msg("assistant",m+"\nПроверь API-ключ и подключение к интернету.");status("Ошибка запроса к Gemini","bad");
+    }).catch(function(e){var m=e&&e.name==="AbortError"?"Gemini не ответил за 2 минуты. Повтори запрос; если повторится — открой F12 → Network и посмотри статус запроса generateContent.":(e.message||"Ошибка запроса к Gemini.");msg("assistant",m.replace(/Gemini/g,NAME)+"\nПроверь API-ключ и подключение к интернету.");status("Ошибка запроса к Gemini","bad");
     }).finally(function(){clearInterval(tick);busy=false;el("aiSend").disabled=false;input.focus()});
   }
-  (function(){var inp=el("aiKey");if(inp&&getKey()){inp.value=getKey();status("Ключ сохранён в этом браузере. Нажми «Проверить Gemini».")}})();
+  (function(){
+    var key=el("aiKey");if(!key)return;var before=key.parentNode,row=before.parentNode;
+    function field(text,node){var l=document.createElement("label");l.className="f u21";l.appendChild(document.createTextNode(text));node.className="cbi";l.appendChild(node);row.insertBefore(l,before);return l}
+    var sel=document.createElement("select"),mi=document.createElement("input"),ui=document.createElement("input");
+    Object.keys(PROVIDERS).forEach(function(p){sel.add(new Option(PROVIDERS[p][0],p))});
+    field("Провайдер",sel);field("Модель",mi);var ul=field("Адрес API",ui);
+    mi.placeholder="название модели";ui.placeholder="https://…/v1";
+    function show(){
+      use(sel.value);ready=false;turns=[];mi.value=MODEL;ui.value=API;ul.hidden=PROV!=="custom";
+      key.value=getKey();key.placeholder=PROV==="gemini"?"AIza…":"ключ провайдера";
+      var h=document.querySelector(".ai-help");if(h)h.hidden=PROV!=="gemini";
+      status("Выбран "+NAME+". Нажми «Проверить подключение».");
+    }
+    sel.value=ls("ai_provider")||"gemini";
+    sel.onchange=function(){ls("ai_provider",sel.value);show()};
+    mi.onchange=function(){ls("ai_model_"+PROV,mi.value.trim());show()};
+    ui.onchange=function(){ls("ai_url_custom",ui.value.trim());show()};
+    key.onchange=function(){setKey(key.value.trim())};
+    show();
+  })();
   el("aiConnect").onclick=function(){connect()};
   if(el("aiForget"))el("aiForget").onclick=function(){setKey("");ready=false;var inp=el("aiKey");if(inp)inp.value="";status("Ключ удалён из этого браузера.")};
   el("aiClear").onclick=clearLog;

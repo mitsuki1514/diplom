@@ -423,7 +423,8 @@ function tplExtra(t,e,full,mergeGroups){
     var l=e.sg[sub];if(!l||!l.length||t.s.indexOf(sub)<0)return;
     if(!t.tg)t.tg={};
     if(mergeGroups)l=(t.tg[sub]||[]).concat(l).filter(function(g,i,a){return a.indexOf(g)===i&&t.g.indexOf(g)>=0});
-    if(l.length<t.g.length&&l.every(function(g){return t.g.indexOf(g)>=0}))t.tg[sub]=gSort(l.slice());else delete t.tg[sub];
+    /* закрепление хранится всегда, даже если предмет ведётся во всех группах преподавателя (как после кнопки «Выбрать все»): иначе «нет закрепления» означало бы «все группы преподавателя», в том числе добавленные позже из других файлов */
+    if(l.length&&l.every(function(g){return t.g.indexOf(g)>=0}))t.tg[sub]=gSort(l.slice());else delete t.tg[sub];
   });
 }
 function tplDept(rows){/* кафедра, к программам которой относится больше всего блоков файла */

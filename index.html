@@ -28,7 +28,7 @@
 <ol class="mu"><li>Получи бесплатный API-ключ в <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> (раздел «Get API key»).</li><li>Вставь ключ в поле выше и нажми «Проверить Gemini». Ключ сохраняется только в этом браузере и никуда, кроме Google, не отправляется.</li><li>Рекомендуется в Google Cloud Console → «Credentials» ограничить ключ по HTTP-referrer адресом сайта (<code>https://mitsuki1514.github.io/*</code>), чтобы им нельзя было воспользоваться с других сайтов.</li></ol>
 <div class="mu">Для запроса в Google отправляются вопрос и выбранная часть расписания (названия групп, предметов, преподавателей). Для больших расписаний выбери группу, предмет или преподавателя во вкладке «Расписание». Быстрое переименование («Переименуй преподавателя X в Y») работает без обращения к модели.</div>
 </details>
-<div style="display:flex;flex-direction:column;height:calc(100vh - 300px);min-height:240px"><div class="ai-log" id="aiLog" aria-live="polite" style="border:0;padding:0;flex:1;min-height:0;max-height:none"><div class="ai-note">Примеры: «Перенеси пару преподавателя X с субботы 3 на пятницу 2»; «Переименуй преподавателя X в Y»; «Установи предмету X максимум 3 пары в день».</div></div>
+<div style="display:flex;flex-direction:column;height:calc(100vh - 180px);min-height:240px"><div class="ai-log" id="aiLog" aria-live="polite" style="border:0;border-radius:0;padding:0;flex:1;min-height:0;max-height:none"><div class="ai-note">Примеры: «Перенеси пару преподавателя X с субботы 3 на пятницу 2»; «Переименуй преподавателя X в Y»; «Установи предмету X максимум 3 пары в день».</div></div>
 <div class="ai-compose" style="flex:0 0 auto"><textarea id="aiPrompt" rows="1" aria-label="Что изменить" style="field-sizing:content;box-sizing:border-box;min-height:44px;max-height:160px;line-height:22px;padding:10px 12px;border-radius:12px;resize:none" placeholder="Опиши одно изменение расписания или исходных данных…"></textarea><button id="aiSend" type="button" title="Предложить" aria-label="Предложить" style="width:44px;height:44px;min-width:0;flex:0 0 44px;padding:0;border-radius:12px;display:inline-flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v6a4 4 0 0 1-4 4H5"/><path d="m10 10-5 5 5 5"/></svg></button></div></div>
 </div>
 </div>
@@ -176,7 +176,7 @@ window.addEventListener("error",function(e){
 <script src="js/platon.js?v=20261208h"></script>
 <script src="js/dblgroup.js?v=20261206c"></script>
 <script src="js/check.js?v=20261212i"></script>
-<script src="js/ai.js?v=20261214e"></script>
+<script src="js/ai.js?v=20261214f"></script>
 <script src="js/live.js?v=20261211c"></script>
 <script src="js/mirror.js?v=20261206c"></script>
 <script src="js/autoscroll.js?v=20261206c"></script>

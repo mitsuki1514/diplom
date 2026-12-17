@@ -7,6 +7,20 @@ body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-
 html{overflow-y:scroll;scrollbar-gutter:stable}main{max-width:1100px;margin:0 auto;padding:16px}
 h1{font-size:22px;margin:4px 0 14px}
 h2{font-size:16px;margin:0 0 10px}
+#adminTabs[hidden]{display:none}
+#authWidget{position:fixed;top:8px;right:max(10px,calc((100vw - 1100px)/2 + 16px));z-index:80;display:flex;align-items:center;gap:6px}
+#authWidget button{padding:5px 10px;font-size:12px;background:var(--card)}
+#authWho{color:var(--mu);font-size:12px}
+#loginDialog{width:min(380px,calc(100vw - 32px));border:1px solid var(--bd);border-radius:12px;padding:18px;background:var(--card);color:var(--tx)}
+#loginDialog::backdrop{background:rgba(15,18,32,.46)}
+.auth-login-form{display:grid;gap:10px}
+.auth-login-form .row{margin:0}
+.auth-login-form input,.auth-admin-row input{background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font:inherit}
+.auth-admin-row{margin-top:12px}
+.auth-admin-list{margin:8px 0 0;padding-left:22px;color:var(--tx)}
+.auth-admin-list:empty{display:none}
+#authStatus.auth-error,#adminAccountStatus.auth-error{color:#d9480f}
+#authStatus.auth-ok,#adminAccountStatus.auth-ok{color:#16803c}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:10px}
 input[type=text],input[type=number],select,textarea.gt{background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font:inherit;max-width:100%}

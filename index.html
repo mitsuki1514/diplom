@@ -1,12 +1,22 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Конструктор расписания (общие преподаватели)</title>
-<link rel="stylesheet" href="style.css?v=20261212k">
+<title>Расписание</title>
+<link rel="stylesheet" href="style.css?v=20261217a">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head><body><main>
-<h1>Конструктор расписания</h1>
-<div class="tabs noprint"><button id="t1" type="button">Расписание</button><button id="t3" class="g" type="button">Добавить новое</button><button id="t2" class="g" type="button">Преподаватели и предметы</button><button id="t5" class="g" type="button">Файлы</button><button id="tAI" class="g" type="button">ИИ-помощник</button></div>
+<div id="authWidget" class="noprint"><span id="authWho" hidden></span><button class="g" id="authOpen" type="button">Вход</button><button class="g" id="authLogout" type="button" hidden>Выйти</button></div>
+<dialog id="loginDialog" aria-labelledby="loginTitle">
+<form id="adminLoginForm" class="auth-login-form">
+<h2 id="loginTitle">Вход администратора</h2>
+<label class="f">Логин<input type="text" id="authLogin" autocomplete="username" required></label>
+<label class="f">Пароль<input type="password" id="authPassword" autocomplete="current-password" required></label>
+<div class="mu">Первый вход: <b>admin</b> / <b>123</b></div>
+<div class="row"><button type="submit">Войти</button><button class="g" id="authCancel" type="button">Отмена</button></div>
+<div id="authStatus" class="mu" role="status"></div>
+</form>
+</dialog>
+<div class="tabs noprint" id="adminTabs" hidden><button id="t1" type="button">Расписание</button><button id="t3" class="g" type="button">Добавить новое</button><button id="t2" class="g" type="button">Преподаватели и предметы</button><button id="t5" class="g" type="button">Файлы</button><button id="tAI" class="g" type="button">ИИ-помощник</button></div>
 <div id="tabF" hidden>
 <div class="card"><h2 class="noprint">Файлы</h2><div class="mu noprint u1">Выбери папку проекта — из неё подключатся подпапки «расписание», «выписки» и «штат».</div><div class="row noprint u2"><button class="g" id="dirb" type="button" title="Выбери папку, где лежит проект (index.html): из неё загрузятся «расписание», «выписки» и «штат»">Импорт из папки проекта</button><button class="g" id="dirr" type="button" title="Забыть подключённые папки и выбрать папку проекта заново (если доступ пропал или проект переехал)">Переподключить папку</button><button class="g" id="vyb" type="button" hidden>Импорт из папки «выписки»</button><span id="sbtn" class="u25"></span></div>
 <div class="noprint u3"><div class="mu u4" id="lk"></div><div class="mu u4" id="gk"></div><div class="mu u4" id="pk"></div><div class="mu u4" id="rk"></div><div class="mu u4" id="tk"></div><div class="mu u4" id="vk"></div><div class="mu u4" id="sk"></div></div></div>
@@ -18,6 +28,13 @@
 <div class="row"><label class="mu"><input type="checkbox" id="updBk" checked> сохранять старые версии в папку _backup</label><label class="mu"><input type="checkbox" id="updNew"> добавлять файлы, которых ещё нет в программе</label></div>
 <div class="row"><button id="updGo" type="button">Заменить файлы</button></div>
 <pre class="mu" id="updLog" style="white-space:pre-wrap;margin:6px 0 0"></pre>
+</div>
+<div class="card noprint" id="adminAccountCard" hidden>
+<h2>Администраторы</h2>
+<div class="mu">Аккаунты сохраняются только в этом браузере.</div>
+<div class="row auth-admin-row"><label class="f">Новый логин<input type="text" id="newAdminLogin" autocomplete="off"></label><label class="f">Новый пароль<input type="password" id="newAdminPassword" autocomplete="new-password"></label><button id="addAdmin" type="button">Добавить администратора</button></div>
+<div id="adminAccountStatus" class="mu" role="status"></div>
+<ul id="adminAccountList" class="auth-admin-list"></ul>
 </div>
 </div>
 <div id="tabAI" hidden>
@@ -338,4 +355,5 @@ if(!window.showDirectoryPicker)log("Этот браузер не умеет ра
 idbGet("src").then(function(h){if(h)H.src=h;return idbGet("dst")}).then(function(h){if(h)H.dst=h;show()}).catch(function(){});
 })();
 </script>
+<script src="js/auth.js?v=20261217a"></script>
 </body></html>

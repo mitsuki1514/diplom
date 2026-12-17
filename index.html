@@ -2,7 +2,7 @@
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Расписание</title>
-<link rel="stylesheet" href="style.css?v=20261217a">
+<link rel="stylesheet" href="style.css?v=20261217b">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head><body><main>
 <div id="authWidget" class="noprint"><span id="authWho" hidden></span><button class="g" id="authOpen" type="button">Вход</button><button class="g" id="authLogout" type="button" hidden>Выйти</button></div>
@@ -16,7 +16,7 @@
 <div id="authStatus" class="mu" role="status"></div>
 </form>
 </dialog>
-<div class="tabs noprint" id="adminTabs" hidden><button id="t1" type="button">Расписание</button><button id="t3" class="g" type="button">Добавить новое</button><button id="t2" class="g" type="button">Преподаватели и предметы</button><button id="t5" class="g" type="button">Файлы</button><button id="tAI" class="g" type="button">ИИ-помощник</button></div>
+<div id="adminNavSlot" class="admin-nav-slot noprint"><div class="tabs" id="adminTabs" hidden><button id="t1" type="button">Расписание</button><button id="t3" class="g" type="button">Добавить новое</button><button id="t2" class="g" type="button">Преподаватели и предметы</button><button id="t5" class="g" type="button">Файлы</button><button id="tAI" class="g" type="button">ИИ-помощник</button></div></div>
 <div id="tabF" hidden>
 <div class="card"><h2 class="noprint">Файлы</h2><div class="mu noprint u1">Выбери папку проекта — из неё подключатся подпапки «расписание», «выписки» и «штат».</div><div class="row noprint u2"><button class="g" id="dirb" type="button" title="Выбери папку, где лежит проект (index.html): из неё загрузятся «расписание», «выписки» и «штат»">Импорт из папки проекта</button><button class="g" id="dirr" type="button" title="Забыть подключённые папки и выбрать папку проекта заново (если доступ пропал или проект переехал)">Переподключить папку</button><button class="g" id="vyb" type="button" hidden>Импорт из папки «выписки»</button><span id="sbtn" class="u25"></span></div>
 <div class="noprint u3"><div class="mu u4" id="lk"></div><div class="mu u4" id="gk"></div><div class="mu u4" id="pk"></div><div class="mu u4" id="rk"></div><div class="mu u4" id="tk"></div><div class="mu u4" id="vk"></div><div class="mu u4" id="sk"></div></div></div>

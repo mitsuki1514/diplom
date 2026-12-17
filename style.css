@@ -9,8 +9,10 @@ h1{font-size:22px;margin:4px 0 14px}
 h2{font-size:16px;margin:0 0 10px}
 #adminTabs[hidden]{display:none}
 #authWidget{position:fixed;top:8px;right:max(10px,calc((100vw - 1100px)/2 + 16px));z-index:80;display:flex;align-items:center;gap:6px}
-#authWidget button{padding:5px 10px;font-size:12px;background:var(--card)}
+#authWidget button{width:56px;padding:5px 4px;font-size:12px;text-align:center;white-space:nowrap;background:var(--card)}
 #authWho{color:var(--mu);font-size:12px}
+#adminNavSlot{height:55px}
+#adminNavSlot .tabs{flex-wrap:nowrap;overflow-x:auto;max-width:100%}
 #loginDialog{width:min(380px,calc(100vw - 32px));border:1px solid var(--bd);border-radius:12px;padding:18px;background:var(--card);color:var(--tx)}
 #loginDialog::backdrop{background:rgba(15,18,32,.46)}
 .auth-login-form{display:grid;gap:10px}

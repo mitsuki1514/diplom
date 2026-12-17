@@ -47,6 +47,7 @@
     $("authOpen").hidden=logged;
     $("authLogout").hidden=!logged;
     $("adminAccountCard").hidden=!logged;
+    $("scheduleAdminActions").hidden=!logged;
     if(logged)listUsers();
   }
   function openLogin(){

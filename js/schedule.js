@@ -43,6 +43,7 @@ function sfNum(g){var i=g.indexOf("-");return i>=0?g.slice(i+1):g}
 /* заполнение списков выбора (каскад: кафедра → группа / преподаватель) */
 function sfFill(){
   var d=$("sfd"),g=$("sfg"),t=$("sft"),sb=$("sfs"),sp=$("sfp");if(!d||!g||!t||!sb||!sp)return;
+  if($("sfb").hidden){SF.d="";SF.sp=[]}
   if(SF.d&&!REF.d.some(function(x){return x.id===SF.d}))SF.d="";
   d.innerHTML='<option value="">Все кафедры</option>'+REF.d.map(function(x){return'<option value="'+esc(x.id)+'">'+esc(x.id)+"</option>"}).join("");
   d.value=SF.d;
@@ -62,13 +63,15 @@ function sfFill(){
     gc.style.display=shown.length?"flex":"block";
     var gi=$("sfgi");if(gi)gi.textContent=SFTG?("Группа "+SFTG+(SF.g.indexOf(SFTG)>=0?" выбрана":" не выбрана")+"; пар в расписании: "+S.entries.filter(function(e){return e.g===SFTG}).length+"."):"";
     /* как в «Предметах»: когда групп нет, остаётся только выбор номера */
-    var ba=$("sfga"),bn=$("sfgn");if(ba)ba.style.display=shown.length?"":"none";if(bn)bn.style.display=shown.length?"":"none";
+    var ba=$("sfga"),bn=$("sfgn");if(ba)ba.style.display=scoped&&shown.length?"":"none";if(bn)bn.style.display=scoped&&shown.length?"":"none";
   }
-  /* «Выбрать группу…» — номер группы (11, 21, 21С …): добавляются группы с этим номером у всех выбранных специальностей */
-  var nums=[],nm={};
-  gs.forEach(function(x){var n=sfNum(x);if(n&&!nm[n.toUpperCase()]){nm[n.toUpperCase()]=1;nums.push(n)}});
-  nums.sort(function(p,q){return(parseInt(p,10)||0)-(parseInt(q,10)||0)||(p<q?-1:p>q?1:0)});
-  g.innerHTML='<option value="">Все группы</option>'+nums.map(function(x){return'<option value="'+esc(x)+'">'+esc(x)+"</option>"}).join("");
+  /* Без фильтра специальности показываются полные названия групп; при выбранной специальности можно выбрать номер сразу у нескольких групп. */
+  var choices=[],nm={};
+  if(scoped){
+    gs.forEach(function(x){var n=sfNum(x);if(n&&!nm[n.toUpperCase()]){nm[n.toUpperCase()]=1;choices.push(n)}});
+    choices.sort(function(p,q){return(parseInt(p,10)||0)-(parseInt(q,10)||0)||(p<q?-1:p>q?1:0)});
+  }else choices=gs.slice();
+  g.innerHTML='<option value="">Все группы</option>'+choices.map(function(x){return'<option value="'+esc(x)+'">'+esc(x)+"</option>"}).join("");
   g.value="";
   /* преподаватели выбранной кафедры / группы */
   var base=REF.t.filter(function(x){
@@ -109,7 +112,7 @@ function sfApply(){render();var w=$("warn");if(w)w.textContent=""}
     sfFill();sfApply()});
   on("sfg",function(){var v=$("sfg").value;
     if(!v){SF.g=[];SFTG=""}/* «Все группы» — снять выбор групп */
-    if(v){var add=sfScopeList().filter(function(x){return sfNum(x).toUpperCase()===v.toUpperCase()});
+    if(v){var byNumber=!!(SF.d||SF.sp.length),add=sfScopeList().filter(function(x){return(byNumber?sfNum(x):x).toUpperCase()===v.toUpperCase()});
       add.forEach(function(x){if(SF.g.indexOf(x)<0)SF.g.push(x)});
       if(add.length){var a=$("gr");if(a)a.value=add[add.length-1]}}
     sfFill();sfApply()});
